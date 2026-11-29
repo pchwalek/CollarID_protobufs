@@ -185,6 +185,46 @@ frequency (200 B characteristic), a radio fragment with a kHz frequency
 487, `MESSAGE_PACKET_SIZE` 2565. Firmware gate:
 `DIRECT_REGIONS_MIN_FW_BUILD`, set at merge; Spotter v2.3.0.
 
+## Time blocks: overlap as drawn, dates every year, names
+
+Three schedule changes for the redrawn website and app (collarID_thread
+`docs/DESIGN_schedule_names_yearly.md`, 2026-11-28). A schedule is a stack of
+up to five time blocks (`ScheduleConfig` slots, slot 0 on top); at each hour
+the collar runs the first block whose hours, weekdays and dates all apply.
+
+| Where | Addition |
+|---|---|
+| the rails | Two blocks may share hours whatever their days and dates; the earlier one has them. Rail 6 (window overlap) is retired from `SCHED_OVERLAP_MIN_FW_BUILD`; a block that can never run is still refused (rail 11). Nothing on the wire. |
+| `ble.proto` `TimeWindow` | `yearly = 6` (`bool`): with `start_day` and `end_day` both set, the dates repeat every year, judged on (month, day) alone, end excluded, across the new year when the end's pair is the earlier one. Never encoded when false, so every other schedule keeps its bytes and its `sched_crc`. |
+| `downlink.proto` `ConfigTimeWindow` | `yearly = 6` (`optional bool`): absent keeps the slot's marker, an explicit false clears it. A window fragment with all six fields is 29 B (the 33 B RX2 floor). |
+| `ble.proto` `ScheduleConfigPacket` | `writer_version` 4 knows `yearly`; a collar whose schedule holds a yearly block refuses a whole-packet write from a writer below 4. |
+| `ble.proto` `ScheduleConfigPacket` | `sched_names = 15` (`bytes`, the field holds 176 B): the names record of a schedule and its blocks, written in a frame of its own with `ble_query = 1`; `ble_query` 4 reads it. The collar keeps the names and never acts on them; they are no part of the schedule, of `sched_crc` or of any radio path. |
+| `ble.proto` `CfgEchoPacket` | `names_status = 20` (`uint32`), `sched_fp = 21` (`fixed32`, the fingerprint of the schedule held now: the blocks and the zone, nothing else), `sched_names = 22` (`bytes`, max 131). Absent on firmware before `SCHED_NAMES_MIN_FW_BUILD`. |
+| `contracts/collarid_contracts.json` | `schedule_blocks`, `schedule_names`; CONFIG.CSV row `yearly` (per schedule, after `end_day`) and the global, conditional rows `schedule_name`, `block_name_1` to `block_name_5`, `schedule_names_for` (firmware only). |
+
+The rules are `contracts/reference.py` (`sched_window_active`,
+`sched_active_block`, `sched_starved`, `sched_overlap`,
+`sched_writer_version_needed`, `sched_block_bytes`, `sched_fingerprint`,
+`names_clean`, `names_encode`, `names_decode`, `names_from_csv`,
+`names_to_csv`; standard library only), their vectors
+`test_vectors/contracts_v1.json` (`sched_window_active`, `sched_active_block`
+hour by hour, `sched_rails`, `sched_writer_version`, `sched_window_bytes`,
+`sched_names_clean`, `sched_names_record`, `sched_names_refused`,
+`sched_names_csv`, `sched_fingerprint`), which `contracts/sync.py` copies into
+every repo. `contracts/test_contracts.py` (`TimeBlocks`) holds the yearly rule
+to Python's own calendar and the remaining rail to a simulation (a refused
+schedule has a block that never runs); `reference/test_schedule_names_yearly_contract.py`
+pins the numbers, the generated C, Python and Swift, the reference encoders
+against the protobuf runtime, and the budgets: the names write frame 161 B at
+most (one 182 B write), the names echo 180 B at most (one 182 B read; why a
+block's name is 18 B and not 20). nanopb bounds that moved: `TIME_WINDOW_SIZE`
+32, `SCHEDULE_CONFIG_SIZE` 188, `SCHEDULE_CONFIG_PACKET_SIZE` 1959,
+`CFG_ECHO_PACKET_SIZE` 537, `CONFIG_TIME_WINDOW_SIZE` 32,
+`CONFIG_FRAGMENT_SIZE` 483, `DOWNLINK_PACKET_SIZE` 1032, `CONFIG_REPORT_SIZE`
+510, `MESSAGE_PACKET_SIZE` 2588. Firmware gates `SCHED_OVERLAP_MIN_FW_BUILD`,
+`SCHED_YEARLY_MIN_FW_BUILD`, `SCHED_NAMES_MIN_FW_BUILD`: firmware main build
+TBD, set at merge.
+
 ## Magnetometer calibration (`CMD_MAG_CALIBRATE`, `CfgEchoPacket.mag_cal`)
 
 `CMD_MAG_CALIBRATE` (20) and `CMD_MAG_CALIBRATE_ABORT` (21) travel only

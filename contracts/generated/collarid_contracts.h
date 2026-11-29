@@ -3,7 +3,7 @@
 #define COLLARID_CONTRACTS_H
 
 #define CID_CONTRACTS_VERSION 1u
-#define CID_CONTRACTS_SHA256 "b796fd5f35ff6f5ee94334be3f5d617e926f97cd84eb45773b9de1a2c49281f3"
+#define CID_CONTRACTS_SHA256 "ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad"
 
 /* Bluetooth service and characteristics */
 #define CID_GATT_SERVICE "1a17b2cd-7314-493d-a4b5-32a2d53e6fd7"
@@ -121,6 +121,13 @@
     X("mortality_transmit_interval_min") \
     X("schedule_zone_std_qh") \
     X("schedule_zone_dst") \
+    X("schedule_name") \
+    X("block_name_1") \
+    X("block_name_2") \
+    X("block_name_3") \
+    X("block_name_4") \
+    X("block_name_5") \
+    X("schedule_names_for") \
     X("lorawan_dev_eui") \
     X("lorawan_join_eui") \
     X("lorawan_app_key") \
@@ -130,13 +137,14 @@
     X("lorawan_f_nwk_s_int_key") \
     X("lorawan_s_nwk_s_int_key") \
 
-#define CID_CONFIG_CSV_GLOBAL_COUNT 48u
+#define CID_CONFIG_CSV_GLOBAL_COUNT 55u
 #define CID_CONFIG_CSV_SCHEDULE_KEYS(X) \
     X("start_hour") \
     X("end_hour") \
     X("day_mask") \
     X("start_day") \
     X("end_day") \
+    X("yearly") \
     X("light_enabled") \
     X("light_sample_interval_min") \
     X("environmental_enabled") \
@@ -174,7 +182,7 @@
     X("lora_send_interval_min") \
     X("lora_wake_interval_s") \
 
-#define CID_CONFIG_CSV_SCHEDULE_COUNT 41u
+#define CID_CONFIG_CSV_SCHEDULE_COUNT 42u
 #define CID_CONFIG_CSV_CONDITIONAL_KEYS(X) \
     X("lorawan_identity_uid") \
     X("lorawan_dev_eui") \
@@ -186,9 +194,17 @@
     X("lorawan_f_nwk_s_int_key") \
     X("lorawan_s_nwk_s_int_key") \
     X("lora_frequency_khz") \
+    X("schedule_name") \
+    X("block_name_1") \
+    X("block_name_2") \
+    X("block_name_3") \
+    X("block_name_4") \
+    X("block_name_5") \
+    X("schedule_names_for") \
 
 #define CID_CONFIG_CSV_FIRMWARE_ONLY_KEYS(X) \
     X("lorawan_identity_uid") \
+    X("schedule_names_for") \
 
 
 /* Low-battery hibernation thresholds, whole percent */
@@ -222,6 +238,33 @@
     X(3, 4, 10, 1, 0, 120, 0, 4, 1, 0, 120, 0) \
     X(4, 4, 9, 5, 0, 120, 0, 4, 1, 0, 120, 0) \
 
+
+/* Time blocks (2026-11-28): the writer revisions, the date before which a
+ * collar's clock is not valid, and the names record's numbers. */
+#define CID_SCHED_MAX_BLOCKS 5u
+#define CID_SCHED_CLOCK_VALID_EPOCH 1767225600u
+#define CID_SCHED_YEARLY_MAX_SPAN_DAYS 366u
+#define CID_SCHED_WRITER_VERSION_CALENDAR 1u
+#define CID_SCHED_WRITER_VERSION_LORA_WAKE 2u
+#define CID_SCHED_WRITER_VERSION_ZONE 3u
+#define CID_SCHED_WRITER_VERSION_YEARLY 4u
+#define CID_SCHED_NAMES_FORMAT 1u
+#define CID_SCHED_NAMES_SCHEDULE_MAX 30u
+#define CID_SCHED_NAMES_BLOCK_MAX 18u
+#define CID_SCHED_NAMES_BLOCKS 5u
+#define CID_SCHED_NAMES_RECORD_MAX 131u
+#define CID_SCHED_NAMES_WRITE_FIELD_MAX 176u
+#define CID_SCHED_NAMES_BLE_QUERY 4u
+#define CID_SCHED_NAMES_STATUS_HELD 1u
+#define CID_SCHED_NAMES_STATUS_NONE 2u
+#define CID_SCHED_NAMES_STATUS_SAVED 3u
+#define CID_SCHED_NAMES_STATUS_REFUSED_RECORD 4u
+#define CID_SCHED_NAMES_STATUS_REFUSED_FINGERPRINT 5u
+#define CID_SCHED_NAMES_STATUS_HELD_OTHER 6u
+#define CID_SCHED_NAMES_STATUS_SAVED_NO_CARD 7u
+#define CID_SCHED_NAMES_CSV_SCHEDULE "schedule_name"
+#define CID_SCHED_NAMES_CSV_BLOCK_PREFIX "block_name_"
+#define CID_SCHED_NAMES_CSV_FOR "schedule_names_for"
 
 /* Direct-radio regions (CONTRACT_direct_regions.md): ids are ble.proto DirectRegion */
 #define CID_DR_TABLE_SHA256 "d4dcd845c5a71182658e8580401f6758d8bf9a81e41741fa68593ed36e06d559"

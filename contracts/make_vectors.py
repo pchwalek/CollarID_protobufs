@@ -236,8 +236,267 @@ def make():
     if isinstance(cfg, dict) and "vectors" in cfg:
         v["config_csv"] = cfg["vectors"]
 
+    if "schedule_blocks" in S:
+        v.update(make_schedule_blocks())
+
     if "direct_regions" in S:
         v["direct_regions"] = make_direct_regions()
+    return v
+
+
+# ── Time blocks: overlap as drawn, dates every year, names (2026-11-28) ────
+#
+# collarID_thread docs/DESIGN_schedule_names_yearly.md. The collar firmware
+# (test/host/test_sched_yearly.cpp, test_sched_names.cpp), the website and
+# the app run these. A window is ble.proto TimeWindow in its field names (a
+# missing field is 0); dates are day numbers (days since 1970-01-01).
+
+def _day(y, m, d):
+    return R._days_from_civil(y, m, d)
+
+
+def _at(y, m, d, hour=12, minute=0):
+    return _day(y, m, d) * 86400 + hour * 3600 + minute * 60
+
+
+def make_schedule_blocks():
+    v = {}
+    Y = dict(yearly=1)
+    spring = dict(start_hour=0, end_hour=23, start_day=_day(2027, 4, 1), end_day=_day(2027, 7, 1), **Y)
+    winter = dict(start_hour=0, end_hour=23, start_day=_day(2026, 11, 1), end_day=_day(2027, 3, 1), **Y)
+    nights = dict(start_hour=20, end_hour=5, start_day=_day(2026, 11, 1), end_day=_day(2027, 3, 1), **Y)
+    from_leap = dict(start_hour=0, end_hour=23, start_day=_day(2028, 2, 29), end_day=_day(2028, 4, 1), **Y)
+    to_leap = dict(start_hour=0, end_hour=23, start_day=_day(2028, 1, 10), end_day=_day(2028, 2, 29), **Y)
+    to_mar1 = dict(start_hour=0, end_hour=23, start_day=_day(2027, 1, 10), end_day=_day(2027, 3, 1), **Y)
+    whole = dict(start_hour=0, end_hour=23, start_day=_day(2027, 4, 1), end_day=_day(2028, 4, 1), **Y)
+    one_year = dict(spring, yearly=0)
+    open_end = dict(start_hour=0, end_hour=23, start_day=_day(2027, 4, 1), **Y)
+    open_start = dict(start_hour=0, end_hour=23, end_day=_day(2027, 7, 1), **Y)
+    weekend = dict(spring, day_mask=0x60)
+    rows = []
+
+    def add(note, w, when, clock_valid=True):
+        for t in when:
+            rows.append({"note": note, "window": w, "local": t, "clock_valid": clock_valid,
+                         "active": R.sched_window_active(w, t, clock_valid)})
+
+    add("1 Apr to 1 Jul every year: its own year, the edges", spring,
+        [_at(2027, 3, 31), _at(2027, 4, 1, 0), _at(2027, 6, 30, 23, 59), _at(2027, 7, 1, 0)])
+    add("the same, the year before the dates and years after", spring,
+        [_at(2026, 5, 15), _at(2026, 3, 31), _at(2028, 4, 1, 0), _at(2028, 6, 30), _at(2028, 7, 1), _at(2031, 5, 1),
+         _at(2031, 12, 25), _at(2040, 4, 1), _at(2040, 3, 31)])
+    add("the same dates without the marker: one year only", one_year,
+        [_at(2026, 5, 15), _at(2027, 4, 1, 0), _at(2027, 6, 30), _at(2027, 7, 1), _at(2028, 5, 15)])
+    add("1 Nov to 1 Mar every year, across the new year", winter,
+        [_at(2026, 10, 31), _at(2026, 11, 1, 0), _at(2026, 12, 31, 23), _at(2027, 1, 1, 0), _at(2027, 2, 28),
+         _at(2027, 3, 1, 0), _at(2027, 7, 4), _at(2027, 11, 1), _at(2028, 2, 28), _at(2028, 2, 29), _at(2028, 3, 1),
+         _at(2029, 2, 28), _at(2029, 3, 1), _at(2026, 1, 15), _at(2026, 3, 1)])
+    add("a start on 29 Feb: from 1 Mar in a year without one", from_leap,
+        [_at(2028, 2, 28), _at(2028, 2, 29), _at(2028, 3, 1), _at(2029, 2, 28), _at(2029, 3, 1), _at(2029, 3, 31),
+         _at(2029, 4, 1), _at(2032, 2, 28), _at(2032, 2, 29)])
+    add("an end on 29 Feb: through 28 Feb in every year", to_leap,
+        [_at(2028, 2, 28), _at(2028, 2, 29), _at(2028, 3, 1), _at(2029, 2, 28), _at(2029, 3, 1), _at(2029, 1, 9),
+         _at(2029, 1, 10)])
+    add("an end on 1 Mar: 29 Feb is in when the year has one", to_mar1,
+        [_at(2027, 2, 28), _at(2027, 3, 1), _at(2028, 2, 28), _at(2028, 2, 29), _at(2028, 3, 1)])
+    add("both dates on the same day of the year: the whole year", whole,
+        [_at(2026, 6, 1), _at(2027, 3, 31), _at(2027, 4, 1), _at(2029, 12, 31)])
+    add("the marker with one date only does nothing", open_end, [_at(2026, 5, 15), _at(2027, 4, 1), _at(2030, 1, 1)])
+    add("the marker with one date only does nothing", open_start, [_at(2026, 5, 15), _at(2027, 7, 1), _at(2030, 5, 1)])
+    add("every year and weekends only (2028-04-01 is a Saturday)", weekend,
+        [_at(2028, 4, 1), _at(2028, 4, 2), _at(2028, 4, 3), _at(2028, 3, 26)])
+    add("20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before", nights,
+        [_at(2026, 11, 1, 3), _at(2026, 11, 1, 20), _at(2027, 1, 1, 2), _at(2027, 3, 1, 3), _at(2027, 3, 1, 5, 59),
+         _at(2027, 3, 1, 6), _at(2027, 3, 1, 21), _at(2028, 2, 29, 22), _at(2028, 3, 1, 4), _at(2029, 3, 1, 4),
+         _at(2029, 11, 1, 4), _at(2029, 10, 31, 23), _at(2027, 12, 31, 12)])
+    add("the clock not yet valid: the hours alone", nights, [_at(2027, 7, 4, 21), _at(2027, 7, 4, 12)], False)
+    add("the clock not yet valid: the hours alone", spring, [_at(2027, 12, 25)], False)
+    v["sched_window_active"] = rows
+
+    # "sched_active_block": whole schedules, hour by hour. Each day row is a
+    # UTC midnight and the block the collar runs in each of the 24 hours that
+    # follow (reference.sched_active_block at the start of the hour; -1 none).
+    # overlap: the retired rail 6 would have refused it in a config
+    # transaction before SCHED_OVERLAP_MIN_FW_BUILD. starved: rail 11 refuses.
+    usual = dict(start_hour=0, end_hour=23)
+    scheds = [
+        ("overlap as drawn: the earlier block has the shared hours",
+         [dict(start_hour=5, end_hour=7), dict(start_hour=6, end_hour=18), usual], 0, 0,
+         [(2027, 6, 15)]),
+        ("a night block over midnight above the usual day",
+         [dict(start_hour=22, end_hour=4), usual], 0, 0, [(2027, 6, 15)]),
+        ("a season every year above the usual day, in Mountain time (local midnight is 06:00 or 07:00 UTC)",
+         [spring, usual], -28, 1,
+         [(2027, 3, 31), (2027, 4, 1), (2027, 6, 30), (2027, 7, 1), (2028, 4, 1), (2031, 7, 1), (2026, 4, 1)]),
+        ("winter nights every year above the usual day",
+         [nights, usual], 0, 0,
+         [(2026, 10, 31), (2026, 11, 1), (2026, 12, 31), (2027, 1, 1), (2027, 2, 28), (2027, 3, 1), (2028, 2, 28),
+          (2028, 2, 29), (2028, 3, 1), (2029, 3, 1)]),
+        ("three overlapping blocks and a gap: weekends first, then a dawn block, then the day",
+         [dict(start_hour=8, end_hour=20, day_mask=0x60), dict(start_hour=5, end_hour=9),
+          dict(start_hour=6, end_hour=18)], 0, 0, [(2027, 6, 18), (2027, 6, 19)]),
+        ("the clock not yet valid (before 2026): dates and weekdays ignored",
+         [spring, usual], 0, 0, [(2025, 12, 25)]),
+        ("one year's dates above the usual day: unchanged",
+         [one_year, usual], 0, 0, [(2027, 3, 31), (2027, 4, 1), (2027, 7, 1), (2028, 5, 1)]),
+    ]
+    out = []
+    for name, blocks, std, dst, days in scheds:
+        out.append({"name": name, "blocks": [{"window": b} for b in blocks], "std_qh": std, "dst": dst,
+                    "overlap": R.sched_overlap(blocks), "starved": R.sched_starved(blocks),
+                    "writer_version": R.sched_writer_version_needed(blocks, std, dst),
+                    "days": [{"utc": _day(*d) * 86400,
+                              "blocks": [R.sched_active_block(blocks, _day(*d) * 86400 + h * 3600, std, dst)
+                                         for h in range(24)]} for d in days]})
+    v["sched_active_block"] = out
+
+    # "sched_rails": what the collar's rails say of a schedule's blocks, in order.
+    dawn = dict(start_hour=5, end_hour=7)
+    day = dict(start_hour=6, end_hour=18)
+    rails = [
+        ("the override below the block it should override: it can never run", [usual, dawn]),
+        ("the same two in the right order", [dawn, usual]),
+        ("two blocks that share hours and both run", [dawn, day]),
+        ("a block inside a season that repeats every year", [spring, dict(day, start_day=_day(2027, 4, 10), end_day=_day(2027, 4, 20))]),
+        ("a block that runs past the season's end", [spring, dict(day, start_day=_day(2027, 6, 20), end_day=_day(2027, 7, 10))]),
+        ("a block inside the season, three years on", [spring, dict(day, start_day=_day(2030, 5, 1), end_day=_day(2030, 5, 8))]),
+        ("a shorter season inside a longer one, both every year", [winter, dict(day, start_day=_day(2026, 12, 1), end_day=_day(2027, 2, 1), yearly=1)]),
+        ("the longer season below the shorter one", [dict(usual, start_day=_day(2026, 12, 1), end_day=_day(2027, 2, 1), yearly=1), dict(day, start_day=_day(2026, 11, 1), end_day=_day(2027, 3, 1), yearly=1)]),
+        ("one year's dates never cover dates that repeat", [one_year, dict(day, start_day=_day(2027, 4, 1), end_day=_day(2027, 7, 1), yearly=1)]),
+        ("dates on the same day of the year cover everything", [whole, dict(day, start_day=_day(2029, 1, 1), end_day=_day(2029, 2, 1))]),
+        ("weekdays only never covers a weekend block", [dict(usual, day_mask=0x1F), dict(day, day_mask=0x60, start_day=_day(2027, 4, 1), end_day=_day(2027, 7, 1), yearly=1)]),
+        ("a season every year never covers a block with no end date", [spring, dict(day, start_day=_day(2027, 4, 10))]),
+        ("a block with no dates covers a season every year", [usual, dict(day, start_day=_day(2027, 4, 1), end_day=_day(2027, 7, 1), yearly=1)]),
+        ("two seasons every year with the same dates and hours: the later is shadowed", [spring, dict(spring)]),
+        ("a Friday night under all-day weekdays: its hours after midnight are Saturday's, it runs",
+         [dict(usual, day_mask=0x1F), dict(start_hour=22, end_hour=5, day_mask=0x10)]),
+        ("a night under an all-day block with no limit: it can never run", [usual, dict(start_hour=22, end_hour=5, day_mask=0x10)]),
+        ("a night under a longer night with the same days", [dict(start_hour=20, end_hour=6, day_mask=0x10), dict(start_hour=22, end_hour=5, day_mask=0x10)]),
+        ("a morning under a night that has a weekday limit: the night's morning is the next day's, it runs",
+         [dict(start_hour=22, end_hour=8, day_mask=0x10), dict(start_hour=2, end_hour=6, day_mask=0x10)]),
+        ("a morning under a night with no limit", [dict(start_hour=22, end_hour=8), dict(start_hour=2, end_hour=6, day_mask=0x10)]),
+    ]
+    v["sched_rails"] = [{"name": n, "blocks": [{"window": b} for b in bl], "overlap": R.sched_overlap(bl),
+                         "starved": R.sched_starved(bl), "writer_version": R.sched_writer_version_needed(bl)}
+                        for n, bl in rails]
+
+    # "sched_writer_version": the writer_version a collar holding the schedule
+    # asks of a whole-packet Bluetooth writer (0 = any).
+    wv = [("plain hours", [{"window": usual}], 0, 0),
+          ("weekdays", [{"window": dict(usual, day_mask=0x1F)}], 0, 0),
+          ("one year's dates", [{"window": one_year}], 0, 0),
+          ("a listening block", [{"window": usual, "lora_wake_interval_s": 30}], 0, 0),
+          ("a zone", [{"window": usual}], -28, 1),
+          ("a zone with no clock change", [{"window": usual}], 22, 0),
+          ("dates every year", [{"window": dawn}, {"window": spring}], 0, 0),
+          ("dates every year, a zone and a listening block", [{"window": spring, "lora_wake_interval_s": 10}], 4, 2),
+          ("the marker with one date: not every year", [{"window": open_end}], 0, 0),
+          ("the marker with no date and a zone", [{"window": dict(usual, yearly=1)}], -28, 1)]
+    v["sched_writer_version"] = [{"name": n, "blocks": bl, "std_qh": std, "dst": dst,
+                                  "writer_version": R.sched_writer_version_needed(bl, std, dst)}
+                                 for n, bl, std, dst in wv]
+
+    # "sched_window_bytes": a window as ble.proto TimeWindow ("ble") and as
+    # downlink.proto ConfigTimeWindow with all six fields present ("downlink").
+    v["sched_window_bytes"] = [{"window": w, "ble": R.sched_window_bytes(w).hex(),
+                                "downlink": R.sched_cfg_window_bytes(w).hex()}
+                               for w in (usual, dawn, spring, winter, nights, one_year, weekend,
+                                         dict(start_hour=23, end_hour=23, day_mask=0x7F, start_day=0x1FFFFF,
+                                              end_day=0x1FFFFF, yearly=1))]
+
+    # Names. "sched_names_clean": what a writer makes of typed text (null = a
+    # character that is not allowed). "sched_names_record": the record's bytes.
+    # "sched_names_refused": records the collar refuses (names_status 4).
+    # "sched_names_csv": CONFIG.CSV rows in (value bytes as hex; a missing key
+    # has no row) and the names out; "rows_out" is what the collar writes back
+    # once the names are stamped with fingerprint "stamp".
+    N = R.SPEC["schedule_names"]
+    texts = [("Yellowstone Starter", "schedule"), ("Dawn chorus", "block"), ("  Night  ", "block"), ("", "block"),
+             ("The usual day", "block"), ("Rut nights, north herd", "schedule"), ("Tab\there", "block"),
+             ("line\nbreak", "block"), ("A name that is longer than thirty bytes", "schedule"),
+             ("Eighteen bytes long", "block"), ("cut before a space x", "block"),
+             ("Größe der Herde Süd", "block"), ("夜明けのコーラス録音", "block"), ("Рассветный хор", "block"),
+             ("🦌🦌🦌🦌🦌", "block"), ("caf\u00e9 \u0085 x", "block"), ("del\u007f", "block"),
+             ("\u00a0nbsp stays\u00a0", "block"), ("x" * 30, "schedule"), ("x" * 31, "schedule")]
+    v["sched_names_clean"] = [{"text": t, "limit": N[k + "_max"], "want": R.names_clean(t, N[k + "_max"])}
+                              for t, k in texts]
+    recs = [(0, "", []), (0, "Yellowstone Starter", ["Dawn chorus", "Day", "The usual day"]),
+            (0x1BD81824, "Yellowstone Starter", ["Dawn chorus", "", "The usual day", "", "Night"]),
+            (0xFFFFFFFF, "", ["", "", "", "", "夜明けの声"]),
+            (0x00000001, "y" * N["schedule_max"], ["b" * N["block_max"]] * N["blocks"])]
+    v["sched_names_record"] = [{"fp": fp, "schedule": s, "blocks": (b + [""] * 5)[:5],
+                                "record": R.names_encode(fp, s, b).hex()} for fp, s, b in recs]
+    good = R.names_encode(7, "Herd", ["Dawn"])
+    bad = [("empty", b""), ("too short", good[:8]), ("another format", bytes([2]) + good[1:]),
+           ("a name runs past the end", good[:-1]), ("bytes left over", good + b"\x00"),
+           ("the schedule's name over 30 B", bytes([1, 0, 0, 0, 0, 31]) + b"s" * 31 + bytes(5)),
+           ("a block's name over 18 B", bytes([1, 0, 0, 0, 0, 0, 19]) + b"b" * 19 + bytes(4)),
+           ("a comma", bytes([1, 0, 0, 0, 0, 3]) + b"a,b" + bytes(5)),
+           ("a line feed", bytes([1, 0, 0, 0, 0, 3]) + b"a\nb" + bytes(5)),
+           ("a NUL", bytes([1, 0, 0, 0, 0, 3]) + b"a\x00b" + bytes(5)),
+           ("DEL", bytes([1, 0, 0, 0, 0, 2]) + b"a\x7f" + bytes(5)),
+           ("a C1 control (U+0085)", bytes([1, 0, 0, 0, 0, 3]) + b"a\xc2\x85" + bytes(5)),
+           ("a space first", bytes([1, 0, 0, 0, 0, 2]) + b" a" + bytes(5)),
+           ("a space last", bytes([1, 0, 0, 0, 0, 2]) + b"a " + bytes(5)),
+           ("half a character", bytes([1, 0, 0, 0, 0, 2]) + b"a\xc3" + bytes(5)),
+           ("an overlong form", bytes([1, 0, 0, 0, 0, 2]) + b"\xc0\xaf" + bytes(5)),
+           ("a surrogate", bytes([1, 0, 0, 0, 0, 3]) + b"\xed\xa0\x80" + bytes(5)),
+           ("past U+10FFFF", bytes([1, 0, 0, 0, 0, 4]) + b"\xf4\x90\x80\x80" + bytes(5)),
+           ("over 131 B", R.names_encode(0, "y" * 30, ["b" * 18] * 5) + b"\x00")]
+    for why, rec in bad:
+        assert R.names_decode(rec) is None, why
+    v["sched_names_refused"] = [{"why": why, "record": rec.hex()} for why, rec in bad]
+    csvs = [({}, 0x11111111),
+            ({"schedule_name": b"Yellowstone Starter", "block_name_1": b"Dawn chorus", "block_name_3": b"The usual day"}, 0x1BD81824),
+            ({"schedule_name": b"Yellowstone Starter", "block_name_2": b"Day", "schedule_names_for": b"0A0B0C0D"}, 0x1BD81824),
+            ({"schedule_name": b"Herd", "schedule_names_for": b"xyz"}, 0x22222222),
+            ({"schedule_name": b"Herd", "schedule_names_for": b"0a0b0c0d0"}, 0x22222222),
+            ({"schedule_name": ("x" * 40).encode(), "block_name_5": "夜明けのコーラス録音".encode()}, 0x33333333),
+            ({"schedule_name": b"bad\x01byte", "block_name_1": b"ok", "block_name_6": b"no such block"}, 0x44444444),
+            ({"block_name_2": b"half\xc3"}, 0x55555555),
+            ({"schedule_names_for": b"0A0B0C0D"}, 0x66666666)]
+    rows = []
+    for r, stamp in csvs:
+        got = R.names_from_csv(r)
+        fp = stamp if got["fp"] is None else got["fp"]
+        rows.append({"rows": {k: x.hex() for k, x in r.items()}, "stamp": stamp, "want": got,
+                     "rows_out": [list(x) for x in R.names_to_csv(fp, got["schedule"], got["blocks"])]})
+    v["sched_names_csv"] = rows
+
+    # "sched_fingerprint": blocks (ble.proto ScheduleConfig, a missing field
+    # is 0), each block's bytes as the collar saves it, the zone, and the
+    # fingerprint (CfgEchoPacket.sched_fp). "same_as" names an earlier row
+    # whose fingerprint must be the same: what the fingerprint does not see.
+    gps = {"enabled": 1, "sample_interval_min": 30, "accuracy": 5}
+    mic = {"enabled": 1, "sample_length_min": 5, "sample_window_min": 30, "sample_rate": 1, "codec": 1}
+    b_day = {"window": day, "gps": gps, "accelerometer": {"enabled": 1, "sample_rate": 1},
+             "lorawan_enabled": 1, "lorawan_send_interval_min": 120}
+    b_dawn = {"window": dawn, "microphone": mic, "gps": gps, "lora_enabled": 1, "lora_send_interval_min": 15,
+              "lora_wake_interval_s": 30}
+    b_usual = {"window": usual, "lorawan_enabled": 1, "lorawan_send_interval_min": 360}
+    b_season = {"window": spring, "microphone": mic, "light": {"enabled": 1, "sample_interval_min": 10}}
+    fps = [("one block", [b_day], 0, 0, None),
+           ("a sensor switched off keeps its numbers out: the same as 'one block'",
+            [dict(b_day, microphone={"enabled": 0, "sample_length_min": 5}, light={"sample_interval_min": 9})], 0, 0, "one block"),
+           ("the same block in Mountain time", [b_day], -28, 1, None),
+           ("three blocks that overlap", [b_dawn, b_day, b_usual], 0, 0, None),
+           ("the same three in another order", [b_day, b_dawn, b_usual], 0, 0, None),
+           ("a season every year above the usual day", [b_season, b_usual], -28, 1, None),
+           ("the same season, one year only", [dict(b_season, window=one_year), b_usual], -28, 1, None),
+           ("a block that only listens, in hour 0: its window is still there, empty",
+            [{"window": {}, "lora_wake_interval_s": 30}, b_usual], 0, 0, None),
+           ("no block", [], 0, 0, None)]
+    out, by_name = [], {}
+    for name, blocks, std, dst, same in fps:
+        bb = [R.sched_block_bytes(b) for b in blocks]
+        fp = R.sched_fingerprint(bb, std, dst)
+        by_name[name] = fp
+        if same:
+            assert by_name[same] == fp, name
+        out.append({"name": name, "blocks": blocks, "std_qh": std, "dst": dst,
+                    "block_bytes": [b.hex() for b in bb], "fp": fp, "same_as": same})
+    assert len({r["fp"] for r in out if not r["same_as"]}) == len([r for r in out if not r["same_as"]])
+    v["sched_fingerprint"] = out
     return v
 
 

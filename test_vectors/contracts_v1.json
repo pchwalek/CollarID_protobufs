@@ -1,6 +1,6 @@
 {
  "version": 1,
- "contracts_sha256": "b796fd5f35ff6f5ee94334be3f5d617e926f97cd84eb45773b9de1a2c49281f3",
+ "contracts_sha256": "ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad",
  "about": "Made by contracts/make_vectors.py from contracts/reference.py. Do not edit by hand.",
  "special_mode": [
   {
@@ -4948,6 +4948,3557 @@
    "local": 1910367000,
    "summer": false,
    "next_change": null
+  }
+ ],
+ "sched_window_active": [
+  {
+   "note": "1 Apr to 1 Jul every year: its own year, the edges",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1806494400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Apr to 1 Jul every year: its own year, the edges",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1806537600,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Apr to 1 Jul every year: its own year, the edges",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1814399940,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Apr to 1 Jul every year: its own year, the edges",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1814400000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1778846400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1774958400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1838160000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1845979200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1846065600,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1935403200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1955966400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 2216894400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same, the year before the dates and years after",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 2216808000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same dates without the marker: one year only",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "local": 1778846400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same dates without the marker: one year only",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "local": 1806537600,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same dates without the marker: one year only",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "local": 1814356800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the same dates without the marker: one year only",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "local": 1814443200,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the same dates without the marker: one year only",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "local": 1842004800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1793448000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1793491200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1798758000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1798761600,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803816000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803859200,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1814702400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1825070400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835352000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835438400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835524800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1866974400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1867060800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1768478400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "1 Nov to 1 Mar every year, across the new year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1772366400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1835352000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1835438400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1835524800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1866974400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1867060800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1869652800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1869739200,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1961582400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "a start on 29 Feb: from 1 Mar in a year without one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21243,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1961668800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1835352000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1835438400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1835524800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1866974400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1867060800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1862654400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "an end on 29 Feb: through 28 Feb in every year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 21193,
+    "end_day": 21243,
+    "yearly": 1
+   },
+   "local": 1862740800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 1 Mar: 29 Feb is in when the year has one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20828,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803816000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 1 Mar: 29 Feb is in when the year has one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20828,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803902400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "an end on 1 Mar: 29 Feb is in when the year has one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20828,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835352000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 1 Mar: 29 Feb is in when the year has one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20828,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835438400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "an end on 1 Mar: 29 Feb is in when the year has one",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20828,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835524800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "both dates on the same day of the year: the whole year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1780315200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "both dates on the same day of the year: the whole year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1806494400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "both dates on the same day of the year: the whole year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1806580800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "both dates on the same day of the year: the whole year",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21275,
+    "yearly": 1
+   },
+   "local": 1893412800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "yearly": 1
+   },
+   "local": 1778846400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "yearly": 1
+   },
+   "local": 1806580800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "yearly": 1
+   },
+   "local": 1893499200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1778846400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1814443200,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the marker with one date only does nothing",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1903867200,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "every year and weekends only (2028-04-01 is a Saturday)",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1,
+    "day_mask": 96
+   },
+   "local": 1838203200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "every year and weekends only (2028-04-01 is a Saturday)",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1,
+    "day_mask": 96
+   },
+   "local": 1838289600,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "every year and weekends only (2028-04-01 is a Saturday)",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1,
+    "day_mask": 96
+   },
+   "local": 1838376000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "every year and weekends only (2028-04-01 is a Saturday)",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1,
+    "day_mask": 96
+   },
+   "local": 1837684800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1793502000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1793563200,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1798768800,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803870000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803880740,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803880800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1803934800,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835474400,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1835496000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1867032000,
+   "clock_valid": true,
+   "active": true
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1888200000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1888182000,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "20-05 from 1 Nov to 1 Mar every year: the hours after midnight belong to the day before",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1830254400,
+   "clock_valid": true,
+   "active": false
+  },
+  {
+   "note": "the clock not yet valid: the hours alone",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1814734800,
+   "clock_valid": false,
+   "active": true
+  },
+  {
+   "note": "the clock not yet valid: the hours alone",
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "local": 1814702400,
+   "clock_valid": false,
+   "active": false
+  },
+  {
+   "note": "the clock not yet valid: the hours alone",
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "local": 1829736000,
+   "clock_valid": false,
+   "active": true
+  }
+ ],
+ "sched_active_block": [
+  {
+   "name": "overlap as drawn: the earlier block has the shared hours",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": true,
+   "starved": false,
+   "writer_version": 0,
+   "days": [
+    {
+     "utc": 1813017600,
+     "blocks": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a night block over midnight above the usual day",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 4
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": true,
+   "starved": false,
+   "writer_version": 0,
+   "days": [
+    {
+     "utc": 1813017600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a season every year above the usual day, in Mountain time (local midnight is 06:00 or 07:00 UTC)",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4,
+   "days": [
+    {
+     "utc": 1806451200,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1806537600,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1814313600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1814400000,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1838160000,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1940630400,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1775001600,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "winter nights every year above the usual day",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 20,
+      "end_hour": 5,
+      "start_day": 20758,
+      "end_day": 20878,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4,
+   "days": [
+    {
+     "utc": 1793404800,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1793491200,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1798675200,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1798761600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1803772800,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1803859200,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1835308800,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1835395200,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1835481600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1867017600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "three overlapping blocks and a gap: weekends first, then a dawn block, then the day",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 8,
+      "end_hour": 20,
+      "day_mask": 96
+     }
+    },
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 9
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": true,
+   "starved": false,
+   "writer_version": 1,
+   "days": [
+    {
+     "utc": 1813276800,
+     "blocks": [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    {
+     "utc": 1813363200,
+     "blocks": [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the clock not yet valid (before 2026): dates and weekdays ignored",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4,
+   "days": [
+    {
+     "utc": 1766620800,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one year's dates above the usual day: unchanged",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 0
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "overlap": false,
+   "starved": false,
+   "writer_version": 1,
+   "days": [
+    {
+     "utc": 1806451200,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1806537600,
+     "blocks": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "utc": 1814400000,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "utc": 1840752000,
+     "blocks": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "sched_rails": [
+  {
+   "name": "the override below the block it should override: it can never run",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    },
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": true,
+   "writer_version": 0
+  },
+  {
+   "name": "the same two in the right order",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": false,
+   "writer_version": 0
+  },
+  {
+   "name": "two blocks that share hours and both run",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": false,
+   "writer_version": 0
+  },
+  {
+   "name": "a block inside a season that repeats every year",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20918,
+      "end_day": 20928
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "a block that runs past the season's end",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20989,
+      "end_day": 21009
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4
+  },
+  {
+   "name": "a block inside the season, three years on",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 22035,
+      "end_day": 22042
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "a shorter season inside a longer one, both every year",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20758,
+      "end_day": 20878,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20788,
+      "end_day": 20850,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "the longer season below the shorter one",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20788,
+      "end_day": 20850,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20758,
+      "end_day": 20878,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4
+  },
+  {
+   "name": "one year's dates never cover dates that repeat",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 0
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4
+  },
+  {
+   "name": "dates on the same day of the year cover everything",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21275,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 21550,
+      "end_day": 21581
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "weekdays only never covers a weekend block",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "day_mask": 31
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "day_mask": 96,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4
+  },
+  {
+   "name": "a season every year never covers a block with no end date",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20918
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 4
+  },
+  {
+   "name": "a block with no dates covers a season every year",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "two seasons every year with the same dates and hours: the later is shadowed",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": true,
+   "writer_version": 4
+  },
+  {
+   "name": "a Friday night under all-day weekdays: its hours after midnight are Saturday's, it runs",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "day_mask": 31
+     }
+    },
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 5,
+      "day_mask": 16
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": false,
+   "writer_version": 1
+  },
+  {
+   "name": "a night under an all-day block with no limit: it can never run",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    },
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 5,
+      "day_mask": 16
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 1
+  },
+  {
+   "name": "a night under a longer night with the same days",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 20,
+      "end_hour": 6,
+      "day_mask": 16
+     }
+    },
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 5,
+      "day_mask": 16
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": true,
+   "writer_version": 1
+  },
+  {
+   "name": "a morning under a night that has a weekday limit: the night's morning is the next day's, it runs",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 8,
+      "day_mask": 16
+     }
+    },
+    {
+     "window": {
+      "start_hour": 2,
+      "end_hour": 6,
+      "day_mask": 16
+     }
+    }
+   ],
+   "overlap": true,
+   "starved": false,
+   "writer_version": 1
+  },
+  {
+   "name": "a morning under a night with no limit",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 22,
+      "end_hour": 8
+     }
+    },
+    {
+     "window": {
+      "start_hour": 2,
+      "end_hour": 6,
+      "day_mask": 16
+     }
+    }
+   ],
+   "overlap": false,
+   "starved": true,
+   "writer_version": 1
+  }
+ ],
+ "sched_writer_version": [
+  {
+   "name": "plain hours",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 0
+  },
+  {
+   "name": "weekdays",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "day_mask": 31
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 1
+  },
+  {
+   "name": "one year's dates",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 0
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 1
+  },
+  {
+   "name": "a listening block",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lora_wake_interval_s": 30
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 2
+  },
+  {
+   "name": "a zone",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "writer_version": 3
+  },
+  {
+   "name": "a zone with no clock change",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     }
+    }
+   ],
+   "std_qh": 22,
+   "dst": 0,
+   "writer_version": 3
+  },
+  {
+   "name": "dates every year",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 4
+  },
+  {
+   "name": "dates every year, a zone and a listening block",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     },
+     "lora_wake_interval_s": 10
+    }
+   ],
+   "std_qh": 4,
+   "dst": 2,
+   "writer_version": 4
+  },
+  {
+   "name": "the marker with one date: not every year",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "yearly": 1
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "writer_version": 1
+  },
+  {
+   "name": "the marker with no date and a zone",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "yearly": 1
+     }
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "writer_version": 3
+  }
+ ],
+ "sched_window_bytes": [
+  {
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23
+   },
+   "ble": "1017",
+   "downlink": "080010171800200028003000"
+  },
+  {
+   "window": {
+    "start_hour": 5,
+    "end_hour": 7
+   },
+   "ble": "08051007",
+   "downlink": "080510071800200028003000"
+  },
+  {
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1
+   },
+   "ble": "101720ada3012888a4013001",
+   "downlink": "08001017180020ada3012888a4013001"
+  },
+  {
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "ble": "10172096a201288ea3013001",
+   "downlink": "0800101718002096a201288ea3013001"
+  },
+  {
+   "window": {
+    "start_hour": 20,
+    "end_hour": 5,
+    "start_day": 20758,
+    "end_day": 20878,
+    "yearly": 1
+   },
+   "ble": "081410052096a201288ea3013001",
+   "downlink": "0814100518002096a201288ea3013001"
+  },
+  {
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 0
+   },
+   "ble": "101720ada3012888a401",
+   "downlink": "08001017180020ada3012888a4013000"
+  },
+  {
+   "window": {
+    "start_hour": 0,
+    "end_hour": 23,
+    "start_day": 20909,
+    "end_day": 21000,
+    "yearly": 1,
+    "day_mask": 96
+   },
+   "ble": "1017186020ada3012888a4013001",
+   "downlink": "08001017186020ada3012888a4013001"
+  },
+  {
+   "window": {
+    "start_hour": 23,
+    "end_hour": 23,
+    "day_mask": 127,
+    "start_day": 2097151,
+    "end_day": 2097151,
+    "yearly": 1
+   },
+   "ble": "08171017187f20ffff7f28ffff7f3001",
+   "downlink": "08171017187f20ffff7f28ffff7f3001"
+  }
+ ],
+ "sched_names_clean": [
+  {
+   "text": "Yellowstone Starter",
+   "limit": 30,
+   "want": "Yellowstone Starter"
+  },
+  {
+   "text": "Dawn chorus",
+   "limit": 18,
+   "want": "Dawn chorus"
+  },
+  {
+   "text": "  Night  ",
+   "limit": 18,
+   "want": "Night"
+  },
+  {
+   "text": "",
+   "limit": 18,
+   "want": ""
+  },
+  {
+   "text": "The usual day",
+   "limit": 18,
+   "want": "The usual day"
+  },
+  {
+   "text": "Rut nights, north herd",
+   "limit": 30,
+   "want": null
+  },
+  {
+   "text": "Tab\there",
+   "limit": 18,
+   "want": null
+  },
+  {
+   "text": "line\nbreak",
+   "limit": 18,
+   "want": null
+  },
+  {
+   "text": "A name that is longer than thirty bytes",
+   "limit": 30,
+   "want": "A name that is longer than thi"
+  },
+  {
+   "text": "Eighteen bytes long",
+   "limit": 18,
+   "want": "Eighteen bytes lon"
+  },
+  {
+   "text": "cut before a space x",
+   "limit": 18,
+   "want": "cut before a space"
+  },
+  {
+   "text": "Größe der Herde Süd",
+   "limit": 18,
+   "want": "Größe der Herde"
+  },
+  {
+   "text": "夜明けのコーラス録音",
+   "limit": 18,
+   "want": "夜明けのコー"
+  },
+  {
+   "text": "Рассветный хор",
+   "limit": 18,
+   "want": "Рассветны"
+  },
+  {
+   "text": "🦌🦌🦌🦌🦌",
+   "limit": 18,
+   "want": "🦌🦌🦌🦌"
+  },
+  {
+   "text": "café  x",
+   "limit": 18,
+   "want": null
+  },
+  {
+   "text": "del",
+   "limit": 18,
+   "want": null
+  },
+  {
+   "text": " nbsp stays ",
+   "limit": 18,
+   "want": " nbsp stays "
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "limit": 30,
+   "want": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "limit": 30,
+   "want": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ ],
+ "sched_names_record": [
+  {
+   "fp": 0,
+   "schedule": "",
+   "blocks": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "record": "0100000000000000000000"
+  },
+  {
+   "fp": 0,
+   "schedule": "Yellowstone Starter",
+   "blocks": [
+    "Dawn chorus",
+    "Day",
+    "The usual day",
+    "",
+    ""
+   ],
+   "record": "01000000001359656c6c6f7773746f6e6520537461727465720b4461776e2063686f727573034461790d54686520757375616c206461790000"
+  },
+  {
+   "fp": 467146788,
+   "schedule": "Yellowstone Starter",
+   "blocks": [
+    "Dawn chorus",
+    "",
+    "The usual day",
+    "",
+    "Night"
+   ],
+   "record": "012418d81b1359656c6c6f7773746f6e6520537461727465720b4461776e2063686f727573000d54686520757375616c2064617900054e69676874"
+  },
+  {
+   "fp": 4294967295,
+   "schedule": "",
+   "blocks": [
+    "",
+    "",
+    "",
+    "",
+    "夜明けの声"
+   ],
+   "record": "01ffffffff00000000000fe5a49ce6988ee38191e381aee5a3b0"
+  },
+  {
+   "fp": 1,
+   "schedule": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "blocks": [
+    "bbbbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbbbb",
+    "bbbbbbbbbbbbbbbbbb"
+   ],
+   "record": "01010000001e7979797979797979797979797979797979797979797979797979797979791262626262626262626262626262626262626212626262626262626262626262626262626262126262626262626262626262626262626262621262626262626262626262626262626262626212626262626262626262626262626262626262"
+  }
+ ],
+ "sched_names_refused": [
+  {
+   "why": "empty",
+   "record": ""
+  },
+  {
+   "why": "too short",
+   "record": "0107000000044865"
+  },
+  {
+   "why": "another format",
+   "record": "02070000000448657264044461776e00000000"
+  },
+  {
+   "why": "a name runs past the end",
+   "record": "01070000000448657264044461776e000000"
+  },
+  {
+   "why": "bytes left over",
+   "record": "01070000000448657264044461776e0000000000"
+  },
+  {
+   "why": "the schedule's name over 30 B",
+   "record": "01000000001f737373737373737373737373737373737373737373737373737373737373730000000000"
+  },
+  {
+   "why": "a block's name over 18 B",
+   "record": "010000000000136262626262626262626262626262626262626200000000"
+  },
+  {
+   "why": "a comma",
+   "record": "010000000003612c620000000000"
+  },
+  {
+   "why": "a line feed",
+   "record": "010000000003610a620000000000"
+  },
+  {
+   "why": "a NUL",
+   "record": "0100000000036100620000000000"
+  },
+  {
+   "why": "DEL",
+   "record": "010000000002617f0000000000"
+  },
+  {
+   "why": "a C1 control (U+0085)",
+   "record": "01000000000361c2850000000000"
+  },
+  {
+   "why": "a space first",
+   "record": "01000000000220610000000000"
+  },
+  {
+   "why": "a space last",
+   "record": "01000000000261200000000000"
+  },
+  {
+   "why": "half a character",
+   "record": "01000000000261c30000000000"
+  },
+  {
+   "why": "an overlong form",
+   "record": "010000000002c0af0000000000"
+  },
+  {
+   "why": "a surrogate",
+   "record": "010000000003eda0800000000000"
+  },
+  {
+   "why": "past U+10FFFF",
+   "record": "010000000004f49080800000000000"
+  },
+  {
+   "why": "over 131 B",
+   "record": "01000000001e797979797979797979797979797979797979797979797979797979797979126262626262626262626262626262626262621262626262626262626262626262626262626212626262626262626262626262626262626262126262626262626262626262626262626262621262626262626262626262626262626262626200"
+  }
+ ],
+ "sched_names_csv": [
+  {
+   "rows": {},
+   "stamp": 286331153,
+   "want": {
+    "fp": null,
+    "schedule": "",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": []
+  },
+  {
+   "rows": {
+    "schedule_name": "59656c6c6f7773746f6e652053746172746572",
+    "block_name_1": "4461776e2063686f727573",
+    "block_name_3": "54686520757375616c20646179"
+   },
+   "stamp": 467146788,
+   "want": {
+    "fp": null,
+    "schedule": "Yellowstone Starter",
+    "blocks": [
+     "Dawn chorus",
+     "",
+     "The usual day",
+     "",
+     ""
+    ]
+   },
+   "rows_out": [
+    [
+     "schedule_name",
+     "Yellowstone Starter"
+    ],
+    [
+     "block_name_1",
+     "Dawn chorus"
+    ],
+    [
+     "block_name_3",
+     "The usual day"
+    ],
+    [
+     "schedule_names_for",
+     "1BD81824"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "schedule_name": "59656c6c6f7773746f6e652053746172746572",
+    "block_name_2": "446179",
+    "schedule_names_for": "3041304230433044"
+   },
+   "stamp": 467146788,
+   "want": {
+    "fp": 168496141,
+    "schedule": "Yellowstone Starter",
+    "blocks": [
+     "",
+     "Day",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": [
+    [
+     "schedule_name",
+     "Yellowstone Starter"
+    ],
+    [
+     "block_name_2",
+     "Day"
+    ],
+    [
+     "schedule_names_for",
+     "0A0B0C0D"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "schedule_name": "48657264",
+    "schedule_names_for": "78797a"
+   },
+   "stamp": 572662306,
+   "want": {
+    "fp": null,
+    "schedule": "Herd",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": [
+    [
+     "schedule_name",
+     "Herd"
+    ],
+    [
+     "schedule_names_for",
+     "22222222"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "schedule_name": "48657264",
+    "schedule_names_for": "306130623063306430"
+   },
+   "stamp": 572662306,
+   "want": {
+    "fp": null,
+    "schedule": "Herd",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": [
+    [
+     "schedule_name",
+     "Herd"
+    ],
+    [
+     "schedule_names_for",
+     "22222222"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "schedule_name": "78787878787878787878787878787878787878787878787878787878787878787878787878787878",
+    "block_name_5": "e5a49ce6988ee38191e381aee382b3e383bce383a9e382b9e98cb2e99fb3"
+   },
+   "stamp": 858993459,
+   "want": {
+    "fp": null,
+    "schedule": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     "夜明けのコー"
+    ]
+   },
+   "rows_out": [
+    [
+     "schedule_name",
+     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ],
+    [
+     "block_name_5",
+     "夜明けのコー"
+    ],
+    [
+     "schedule_names_for",
+     "33333333"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "schedule_name": "6261640162797465",
+    "block_name_1": "6f6b",
+    "block_name_6": "6e6f207375636820626c6f636b"
+   },
+   "stamp": 1145324612,
+   "want": {
+    "fp": null,
+    "schedule": "",
+    "blocks": [
+     "ok",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": [
+    [
+     "block_name_1",
+     "ok"
+    ],
+    [
+     "schedule_names_for",
+     "44444444"
+    ]
+   ]
+  },
+  {
+   "rows": {
+    "block_name_2": "68616c66c3"
+   },
+   "stamp": 1431655765,
+   "want": {
+    "fp": null,
+    "schedule": "",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": []
+  },
+  {
+   "rows": {
+    "schedule_names_for": "3041304230433044"
+   },
+   "stamp": 1717986918,
+   "want": {
+    "fp": 168496141,
+    "schedule": "",
+    "blocks": [
+     "",
+     "",
+     "",
+     "",
+     ""
+    ]
+   },
+   "rows_out": []
+  }
+ ],
+ "sched_fingerprint": [
+  {
+   "name": "one block",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "accelerometer": {
+      "enabled": 1,
+      "sample_rate": 1
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 120
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [
+    "0a04080610122a060801101e18053a040801100140014878"
+   ],
+   "fp": 4121127488,
+   "same_as": null
+  },
+  {
+   "name": "a sensor switched off keeps its numbers out: the same as 'one block'",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "accelerometer": {
+      "enabled": 1,
+      "sample_rate": 1
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 120,
+     "microphone": {
+      "enabled": 0,
+      "sample_length_min": 5
+     },
+     "light": {
+      "sample_interval_min": 9
+     }
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [
+    "0a04080610122a060801101e18053a040801100140014878"
+   ],
+   "fp": 4121127488,
+   "same_as": "one block"
+  },
+  {
+   "name": "the same block in Mountain time",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "accelerometer": {
+      "enabled": 1,
+      "sample_rate": 1
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 120
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "block_bytes": [
+    "0a04080610122a060801101e18053a040801100140014878"
+   ],
+   "fp": 3098963006,
+   "same_as": null
+  },
+  {
+   "name": "three blocks that overlap",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     },
+     "microphone": {
+      "enabled": 1,
+      "sample_length_min": 5,
+      "sample_window_min": 30,
+      "sample_rate": 1,
+      "codec": 1
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "lora_enabled": 1,
+     "lora_send_interval_min": 15,
+     "lora_wake_interval_s": 30
+    },
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "accelerometer": {
+      "enabled": 1,
+      "sample_rate": 1
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 120
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 360
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [
+    "0a04080510072a060801101e1805320a08011805201e280140015001580f681e",
+    "0a04080610122a060801101e18053a040801100140014878",
+    "0a021017400148e802"
+   ],
+   "fp": 2883525958,
+   "same_as": null
+  },
+  {
+   "name": "the same three in another order",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 6,
+      "end_hour": 18
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "accelerometer": {
+      "enabled": 1,
+      "sample_rate": 1
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 120
+    },
+    {
+     "window": {
+      "start_hour": 5,
+      "end_hour": 7
+     },
+     "microphone": {
+      "enabled": 1,
+      "sample_length_min": 5,
+      "sample_window_min": 30,
+      "sample_rate": 1,
+      "codec": 1
+     },
+     "gps": {
+      "enabled": 1,
+      "sample_interval_min": 30,
+      "accuracy": 5
+     },
+     "lora_enabled": 1,
+     "lora_send_interval_min": 15,
+     "lora_wake_interval_s": 30
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 360
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [
+    "0a04080610122a060801101e18053a040801100140014878",
+    "0a04080510072a060801101e1805320a08011805201e280140015001580f681e",
+    "0a021017400148e802"
+   ],
+   "fp": 2400040711,
+   "same_as": null
+  },
+  {
+   "name": "a season every year above the usual day",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 1
+     },
+     "microphone": {
+      "enabled": 1,
+      "sample_length_min": 5,
+      "sample_window_min": 30,
+      "sample_rate": 1,
+      "codec": 1
+     },
+     "light": {
+      "enabled": 1,
+      "sample_interval_min": 10
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 360
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "block_bytes": [
+    "0a0c101720ada3012888a401300112040801100a320a08011805201e28014001",
+    "0a021017400148e802"
+   ],
+   "fp": 2272098420,
+   "same_as": null
+  },
+  {
+   "name": "the same season, one year only",
+   "blocks": [
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23,
+      "start_day": 20909,
+      "end_day": 21000,
+      "yearly": 0
+     },
+     "microphone": {
+      "enabled": 1,
+      "sample_length_min": 5,
+      "sample_window_min": 30,
+      "sample_rate": 1,
+      "codec": 1
+     },
+     "light": {
+      "enabled": 1,
+      "sample_interval_min": 10
+     }
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 360
+    }
+   ],
+   "std_qh": -28,
+   "dst": 1,
+   "block_bytes": [
+    "0a0a101720ada3012888a40112040801100a320a08011805201e28014001",
+    "0a021017400148e802"
+   ],
+   "fp": 3789007378,
+   "same_as": null
+  },
+  {
+   "name": "a block that only listens, in hour 0: its window is still there, empty",
+   "blocks": [
+    {
+     "window": {},
+     "lora_wake_interval_s": 30
+    },
+    {
+     "window": {
+      "start_hour": 0,
+      "end_hour": 23
+     },
+     "lorawan_enabled": 1,
+     "lorawan_send_interval_min": 360
+    }
+   ],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [
+    "0a00681e",
+    "0a021017400148e802"
+   ],
+   "fp": 1832389539,
+   "same_as": null
+  },
+  {
+   "name": "no block",
+   "blocks": [],
+   "std_qh": 0,
+   "dst": 0,
+   "block_bytes": [],
+   "fp": 1104745215,
+   "same_as": null
   }
  ],
  "direct_regions": {

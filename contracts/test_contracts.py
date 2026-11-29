@@ -256,7 +256,8 @@ class LoRaWake(unittest.TestCase):
         # old: (44, 41) (to 2026-11-17; + lora_frequency_khz)
         # old: self.assertEqual((len(g), len(sched)), (45, 41))   (before battery_saving_band_pct, 2026-11-18)
         # old: self.assertEqual((len(g), len(sched)), (46, 41))   (before the schedule zone, 2026-11-23)
-        self.assertEqual((len(g), len(sched)), (48, 41))
+        # old: self.assertEqual((len(g), len(sched)), (48, 41))   (before the names rows and yearly, 2026-11-28)
+        self.assertEqual((len(g), len(sched)), (55, 42))
 
 
 
@@ -305,6 +306,231 @@ class ScheduleZone(unittest.TestCase):
         self.assertIn("#define CID_ZONE_STD_QH_MIN (-48)", h)
         self.assertIn("#define CID_ZONE_RULES(X)", h)
         self.assertIn("X(1, 4, 3, 2, 0, 120, 0, 11, 1, 0, 60, 0)", h)   # us: basis 0 = local standard
+
+
+def _vectors():
+    with open(make_vectors.OUT) as fh:
+        return json.load(fh)
+
+
+class TimeBlocks(unittest.TestCase):
+    """Time blocks (2026-11-28, collarID_thread docs/DESIGN_schedule_names_yearly.md):
+    overlap as drawn, dates every year against Python's own calendar, the rail
+    that is left, the names record and the keys."""
+
+    def test_month_and_day_are_the_calendar_s(self):
+        import datetime as D
+        d0 = D.date(1970, 1, 1)
+        for day in list(range(0, 366 * 3)) + list(range(20000, 20000 + 366 * 80, 1)):
+            x = d0 + D.timedelta(days=day)
+            self.assertEqual(R.sched_month_day(day), (x.month, x.day), day)
+
+    def test_dates_every_year_against_the_calendar(self):
+        """The rule said with dates: on each day of nine years, a window from
+        (m1, d1) to (m2, d2) every year applies when the day's own (month,
+        day) lies in that span of the year, the end excluded."""
+        import datetime as D
+        import random
+        rnd = random.Random(20261128)
+        d0 = D.date(1970, 1, 1)
+        first, last = (D.date(2026, 1, 1) - d0).days, (D.date(2035, 1, 1) - d0).days
+        for _ in range(60):
+            a = rnd.randrange(first, last - 400)
+            b = a + rnd.randrange(1, 367)
+            sa, sb = d0 + D.timedelta(days=a), d0 + D.timedelta(days=b)
+            s, e = (sa.month, sa.day), (sb.month, sb.day)
+            for day in range(first, last):
+                x = d0 + D.timedelta(days=day)
+                md = (x.month, x.day)
+                want = True if s == e else (s <= md < e if s < e else (md >= s or md < e))
+                self.assertEqual(R.sched_dates_match(a, b, 1, day), want, (sa, sb, x))
+                # without the marker: the one span, as before the field
+                self.assertEqual(R.sched_dates_match(a, b, 0, day), a <= day < b)
+        # one date only, or none: the marker does nothing
+        for day in (first, first + 500, last):
+            self.assertEqual(R.sched_dates_match(first + 100, 0, 1, day), day >= first + 100)
+            self.assertEqual(R.sched_dates_match(0, first + 100, 1, day), day < first + 100)
+            self.assertTrue(R.sched_dates_match(0, 0, 1, day))
+
+    def test_the_first_year_is_what_older_firmware_runs(self):
+        """A writer sets the coming occurrence, so the collar that skips the
+        marker (the dates as one year's) and the collar that reads it agree
+        from start_day to the day before end_day."""
+        d = R._days_from_civil
+        for a, b in ((d(2027, 4, 1), d(2027, 7, 1)), (d(2026, 11, 1), d(2027, 3, 1)), (d(2028, 2, 29), d(2028, 4, 1)),
+                     (d(2027, 12, 31), d(2028, 1, 1)), (d(2027, 3, 1), d(2028, 2, 29))):
+            self.assertLessEqual(b - a, R.SCHED["yearly_max_span_days"])
+            for day in range(a, b):
+                self.assertTrue(R.sched_dates_match(a, b, 1, day), (a, b, day))
+                self.assertTrue(R.sched_dates_match(a, b, 0, day))
+
+    def test_overlap_is_allowed_and_the_earlier_block_wins(self):
+        dawn, day, usual = ({"start_hour": 5, "end_hour": 7}, {"start_hour": 6, "end_hour": 18},
+                            {"start_hour": 0, "end_hour": 23})
+        t0 = R._days_from_civil(2027, 6, 15) * 86400
+        got = [R.sched_active_block([dawn, day, usual], t0 + h * 3600) for h in range(24)]
+        self.assertEqual(got, [2] * 5 + [0] * 3 + [1] * 11 + [2] * 5)
+        self.assertTrue(R.sched_overlap([dawn, day, usual]))       # what the retired rail refused
+        self.assertFalse(R.sched_starved([dawn, day, usual]))      # and the rail that is left takes it
+        self.assertTrue(R.sched_starved([usual, dawn]))            # the override below what it overrides
+
+    def test_a_refused_schedule_has_a_block_that_never_runs(self):
+        """Rail 11 never refuses a schedule that can run: wherever it says
+        starved, some block runs in no hour of eight years (2026 to 2033)."""
+        import random
+        rnd = random.Random(1128)
+        d = R._days_from_civil
+        first, last = d(2026, 1, 1), d(2034, 1, 1)
+
+        def window():
+            w = {"start_hour": rnd.randrange(24), "end_hour": rnd.randrange(24)}
+            if rnd.random() < 0.4:
+                w = {"start_hour": 0, "end_hour": 23}
+            if rnd.random() < 0.3:
+                w["day_mask"] = rnd.choice((0x1F, 0x60, 0x7F, 0x01, 0x55))
+            kind = rnd.random()
+            if kind < 0.6:
+                a = rnd.randrange(d(2026, 6, 1), d(2029, 1, 1))
+                w["start_day"], w["end_day"] = a, a + rnd.choice((1, 7, 30, 90, 200, 365, 366, 400))
+                w["yearly"] = int(rnd.random() < 0.6)
+            elif kind < 0.7:
+                w["start_day"], w["yearly"] = rnd.randrange(d(2026, 6, 1), d(2029, 1, 1)), 1
+            return w
+
+        refused = 0
+        cases = [[b["window"] for b in r["blocks"]] for r in _vectors()["sched_rails"]]
+        cases += [[window() for _ in range(rnd.randrange(2, 5))] for _ in range(120)]
+        for blocks in cases:
+            if not R.sched_starved(blocks):
+                continue
+            refused += 1
+            ran = set()
+            for day in range(first, last):
+                for h in range(24):
+                    ran.add(R.sched_active_block(blocks, day * 86400 + h * 3600))
+                if len(ran - {-1}) == len(blocks):
+                    break
+            self.assertLess(len(ran - {-1}), len(blocks), blocks)
+        self.assertGreater(refused, 10)
+
+    def test_the_rails_rows_say_what_they_name(self):
+        rows = {r["name"]: r for r in _vectors()["sched_rails"]}
+        for name, starved in (("the override below the block it should override: it can never run", True),
+                              ("the same two in the right order", False),
+                              ("two blocks that share hours and both run", False),
+                              ("a block inside a season that repeats every year", True),
+                              ("a block that runs past the season's end", False),
+                              ("a block inside the season, three years on", True),
+                              ("a shorter season inside a longer one, both every year", True),
+                              ("the longer season below the shorter one", False),
+                              ("one year's dates never cover dates that repeat", False),
+                              ("dates on the same day of the year cover everything", True),
+                              ("weekdays only never covers a weekend block", False),
+                              ("a season every year never covers a block with no end date", False),
+                              ("a block with no dates covers a season every year", True),
+                              ("a Friday night under all-day weekdays: its hours after midnight are Saturday's, it runs", False),
+                              ("a night under an all-day block with no limit: it can never run", True),
+                              ("a night under a longer night with the same days", True),
+                              ("a morning under a night that has a weekday limit: the night's morning is the next day's, it runs", False),
+                              ("a morning under a night with no limit", True)):
+            self.assertEqual(rows[name]["starved"], starved, name)
+        self.assertTrue(rows["two seasons every year with the same dates and hours: the later is shadowed"]["starved"])
+        self.assertEqual(len(rows), len(_vectors()["sched_rails"]))
+
+    def test_writer_versions(self):
+        self.assertEqual(R.SCHED["writer_version"], {"calendar": 1, "lora_wake": 2, "zone": 3, "yearly": 4})
+        got = {r["name"]: r["writer_version"] for r in _vectors()["sched_writer_version"]}
+        self.assertEqual(got, {"plain hours": 0, "weekdays": 1, "one year's dates": 1, "a listening block": 2,
+                               "a zone": 3, "a zone with no clock change": 3, "dates every year": 4,
+                               "dates every year, a zone and a listening block": 4,
+                               "the marker with one date: not every year": 1,
+                               "the marker with no date and a zone": 3})
+
+    def test_names_record(self):
+        N = R.NAMES
+        worst = R.names_encode(0xFFFFFFFF, "y" * N["schedule_max"], ["b" * N["block_max"]] * N["blocks"])
+        self.assertEqual(len(worst), N["record_max"])
+        self.assertEqual(R.names_decode(worst), {"fp": 0xFFFFFFFF, "schedule": "y" * 30, "blocks": ["b" * 18] * 5})
+        self.assertEqual(R.names_encode(0), bytes([1, 0, 0, 0, 0]) + bytes(6))
+        self.assertEqual(R.names_decode(R.names_encode(0)), {"fp": 0, "schedule": "", "blocks": [""] * 5})
+        for row in _vectors()["sched_names_record"]:
+            rec = bytes.fromhex(row["record"])
+            self.assertEqual(R.names_encode(row["fp"], row["schedule"], row["blocks"]), rec)
+            self.assertEqual(R.names_decode(rec), {k: row[k] for k in ("fp", "schedule", "blocks")})
+        for row in _vectors()["sched_names_refused"]:
+            self.assertIsNone(R.names_decode(bytes.fromhex(row["record"])), row["why"])
+        with self.assertRaises(ValueError):
+            R.names_encode(0, "a,b")
+        with self.assertRaises(ValueError):
+            R.names_encode(0, "", ["b" * 19])
+
+    def test_names_clean(self):
+        for row in _vectors()["sched_names_clean"]:
+            got = R.names_clean(row["text"], row["limit"])
+            self.assertEqual(got, row["want"], row["text"])
+            if got is not None:
+                self.assertLessEqual(len(got.encode()), row["limit"])
+                self.assertTrue(R.names_bytes_ok(got.encode(), row["limit"]))
+                self.assertEqual(R.names_clean(got, row["limit"]), got)        # cleaning twice changes nothing
+        self.assertEqual(R.names_clean("夜明けのコーラス録音", 18), "夜明けのコー")   # six whole characters, 18 B
+        self.assertEqual(R.names_clean("ab " + "c" * 20, 3), "ab")              # the space a cut leaves goes too
+
+    def test_names_csv(self):
+        for row in _vectors()["sched_names_csv"]:
+            rows = {k: bytes.fromhex(x) for k, x in row["rows"].items()}
+            got = R.names_from_csv(rows)
+            self.assertEqual(got, row["want"])
+            fp = row["stamp"] if got["fp"] is None else got["fp"]
+            out = R.names_to_csv(fp, got["schedule"], got["blocks"])
+            self.assertEqual([list(x) for x in out], row["rows_out"])
+            # what the collar writes, it reads back the same, now with its fingerprint
+            back = R.names_from_csv({k: x.encode() for k, x in out})
+            if out:
+                self.assertEqual(back, {"fp": fp, "schedule": got["schedule"], "blocks": got["blocks"]})
+            else:
+                self.assertEqual((back["schedule"], back["blocks"]), ("", [""] * 5))
+
+    def test_fingerprint(self):
+        rows = _vectors()["sched_fingerprint"]
+        by = {r["name"]: r for r in rows}
+        for r in rows:
+            bb = [R.sched_block_bytes(b) for b in r["blocks"]]
+            self.assertEqual([b.hex() for b in bb], r["block_bytes"], r["name"])
+            self.assertEqual(R.sched_fingerprint(bb, r["std_qh"], r["dst"]), r["fp"], r["name"])
+            if r["same_as"]:
+                self.assertEqual(r["fp"], by[r["same_as"]]["fp"])
+        # the worked example of the design document
+        one = by["one block"]
+        self.assertEqual(one["block_bytes"], ["0a04080610122a060801101e18053a04080110014001487 8".replace(" ", "")])
+        self.assertEqual(R.crc32(bytes([24, 0]) + bytes.fromhex(one["block_bytes"][0]) + bytes([0, 0])), one["fp"])
+        self.assertEqual(one["fp"], 0xF5A36A40)
+        self.assertEqual(R.sched_fingerprint([], 0, 0), R.crc32(bytes(2)))
+
+    def test_the_csv_keys_and_header(self):
+        cfg = R.SPEC["config_csv"]
+        g, sched = cfg["keys"]["global"], cfg["keys"]["schedule"]
+        self.assertEqual(sched[sched.index("end_day") + 1], "yearly")
+        self.assertNotIn("yearly", cfg["conditional"])
+        names = ["schedule_name"] + ["block_name_%d" % k for k in range(1, 6)] + ["schedule_names_for"]
+        i = g.index("schedule_zone_dst")
+        self.assertEqual(g[i + 1:i + 8], names)
+        for key in names:
+            self.assertIn(key, cfg["conditional"])
+        self.assertIn("schedule_names_for", cfg["firmware_only"])
+        self.assertEqual(R.NAMES["csv"], {"schedule": "schedule_name", "block_prefix": "block_name_",
+                                          "for": "schedule_names_for"})
+        root = os.path.dirname(HERE)
+        with open(os.path.join(root, "ble.proto")) as fh:
+            ble = fh.read()
+        self.assertRegex(ble, r"bool\s+yearly\s+= 6;")
+        self.assertRegex(ble, r"bytes\s+sched_names\s+= 15;")
+        self.assertRegex(ble, r"uint32\s+names_status = 20;")
+        self.assertRegex(ble, r"fixed32\s+sched_fp\s+= 21;")
+        self.assertRegex(ble, r"bytes\s+sched_names\s+= 22;")
+        with open(os.path.join(generate.OUT, "collarid_contracts.h")) as fh:
+            h = fh.read()
+        self.assertIn("#define CID_SCHED_CLOCK_VALID_EPOCH %du" % R.SCHED["clock_valid_epoch"], h)
+        self.assertIn("#define CID_SCHED_NAMES_RECORD_MAX 131u", h)
 
 
 class DirectRegions(unittest.TestCase):

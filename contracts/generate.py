@@ -123,6 +123,22 @@ def c_header(spec):
                      (ed["month"], ed["week"], ed["weekday"], ed["minute"], 1 if ed["basis"] == "utc" else 0)]
             L.append("    X(" + ", ".join(str(p) for p in parts) + ") \\")
         L.append("")
+    sb, sn = spec.get("schedule_blocks"), spec.get("schedule_names")
+    if isinstance(sb, dict) and isinstance(sn, dict):
+        L += ["", "/* Time blocks (2026-11-28): the writer revisions, the date before which a",
+              " * collar's clock is not valid, and the names record's numbers. */",
+              f"#define CID_SCHED_MAX_BLOCKS {sb['max_blocks']}u",
+              f"#define CID_SCHED_CLOCK_VALID_EPOCH {sb['clock_valid_epoch']}u",
+              f"#define CID_SCHED_YEARLY_MAX_SPAN_DAYS {sb['yearly_max_span_days']}u"]
+        for k, v in sb["writer_version"].items():
+            L.append(f"#define CID_SCHED_WRITER_VERSION_{_ident(k)} {v}u")
+        for k in ("format", "schedule_max", "block_max", "blocks", "record_max", "write_field_max", "ble_query"):
+            L.append(f"#define CID_SCHED_NAMES_{_ident(k)} {sn[k]}u")
+        for k, v in sn["status"].items():
+            L.append(f"#define CID_SCHED_NAMES_STATUS_{_ident(k)} {v}u")
+        L += [f'#define CID_SCHED_NAMES_CSV_SCHEDULE "{sn["csv"]["schedule"]}"',
+              f'#define CID_SCHED_NAMES_CSV_BLOCK_PREFIX "{sn["csv"]["block_prefix"]}"',
+              f'#define CID_SCHED_NAMES_CSV_FOR "{sn["csv"]["for"]}"']
     dr = spec.get("direct_regions")
     if isinstance(dr, dict):
         L += _c_header_direct_regions(spec, dr)

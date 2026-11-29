@@ -214,6 +214,13 @@
         "mortality_transmit_interval_min",
         "schedule_zone_std_qh",
         "schedule_zone_dst",
+        "schedule_name",
+        "block_name_1",
+        "block_name_2",
+        "block_name_3",
+        "block_name_4",
+        "block_name_5",
+        "schedule_names_for",
         "lorawan_dev_eui",
         "lorawan_join_eui",
         "lorawan_app_key",
@@ -229,6 +236,7 @@
         "day_mask",
         "start_day",
         "end_day",
+        "yearly",
         "light_enabled",
         "light_sample_interval_min",
         "environmental_enabled",
@@ -277,10 +285,18 @@
       "lorawan_app_s_key",
       "lorawan_f_nwk_s_int_key",
       "lorawan_s_nwk_s_int_key",
-      "lora_frequency_khz"
+      "lora_frequency_khz",
+      "schedule_name",
+      "block_name_1",
+      "block_name_2",
+      "block_name_3",
+      "block_name_4",
+      "block_name_5",
+      "schedule_names_for"
     ],
     "firmware_only": [
-      "lorawan_identity_uid"
+      "lorawan_identity_uid",
+      "schedule_names_for"
     ]
   },
   "battery_thresholds": {
@@ -391,6 +407,45 @@
         }
       }
     ]
+  },
+  "schedule_blocks": {
+    "max_blocks": 5,
+    "clock_valid_epoch": 1767225600,
+    "writer_version": {
+      "calendar": 1,
+      "lora_wake": 2,
+      "zone": 3,
+      "yearly": 4
+    },
+    "yearly_max_span_days": 366,
+    "rails": {
+      "window_overlap_retired": 6,
+      "slot_starved": 11,
+      "bad_calendar": 12
+    }
+  },
+  "schedule_names": {
+    "format": 1,
+    "schedule_max": 30,
+    "block_max": 18,
+    "blocks": 5,
+    "record_max": 131,
+    "write_field_max": 176,
+    "ble_query": 4,
+    "status": {
+      "held": 1,
+      "none": 2,
+      "saved": 3,
+      "refused_record": 4,
+      "refused_fingerprint": 5,
+      "held_other": 6,
+      "saved_no_card": 7
+    },
+    "csv": {
+      "schedule": "schedule_name",
+      "block_prefix": "block_name_",
+      "for": "schedule_names_for"
+    }
   },
   "direct_regions": {
     "rule_sets": [
@@ -1514,7 +1569,7 @@
     }
   }
 };
-  C.CONTRACTS_SHA256 = 'b796fd5f35ff6f5ee94334be3f5d617e926f97cd84eb45773b9de1a2c49281f3';
+  C.CONTRACTS_SHA256 = 'ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad';
   C.DIRECT_REGIONS_SHA256 = 'd4dcd845c5a71182658e8580401f6758d8bf9a81e41741fa68593ed36e06d559';
   return Object.freeze(C);
 });

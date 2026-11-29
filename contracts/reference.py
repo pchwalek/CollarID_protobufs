@@ -931,3 +931,395 @@ def zone_next_change_utc(utc, std_qh, dst):
         if t > utc:
             return t
     return None  # pragma: no cover - two years always hold a later edge
+
+
+# ── Time blocks: overlap as drawn, dates every year, names (2026-11-28) ────
+# collarID_thread docs/DESIGN_schedule_names_yearly.md. A block is a dict in
+# ble.proto's field names: {"window": {"start_hour", "end_hour", "day_mask",
+# "start_day", "end_day", "yearly"}, "gps": {...}, "lorawan_enabled": ...};
+# a missing field is 0. The functions that judge a window take a block or a
+# bare window. Integer arithmetic only, as the zone rules above.
+
+SCHED = SPEC.get("schedule_blocks", {"max_blocks": 5, "clock_valid_epoch": 1767225600,
+                                     "writer_version": {"calendar": 1, "lora_wake": 2, "zone": 3, "yearly": 4},
+                                     "yearly_max_span_days": 366})
+NAMES = SPEC.get("schedule_names", {"format": 1, "schedule_max": 30, "block_max": 18, "blocks": 5,
+                                    "record_max": 131})
+
+
+def _win(b):
+    w = b.get("window", b)
+    return {k: int(w.get(k, 0) or 0) for k in ("start_hour", "end_hour", "day_mask", "start_day", "end_day", "yearly")}
+
+
+def sched_hour_bits(start_hour, end_hour):
+    """24 bits, bit h set when the window covers hour h. end_hour is included;
+    start above end wraps midnight; 24 and above read as 0 (start) / 23 (end)."""
+    start = 0 if start_hour >= 24 else start_hour
+    end = 23 if end_hour >= 24 else end_hour
+    hours = list(range(start, 24)) + list(range(0, end + 1)) if start > end else range(start, end + 1)
+    bits = 0
+    for h in hours:
+        bits |= 1 << h
+    return bits
+
+
+def sched_day_bits(day_mask):
+    """7 bits, bit 0 = Monday; 0 (and stray high bits alone) is every day."""
+    return (day_mask & 0x7F) or 0x7F
+
+
+def sched_month_day(day):
+    """(month, day of the month) of a day number (days since 1970-01-01)."""
+    z = day + 719468
+    era = z // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    return (mp + 3 if mp < 10 else mp - 9), doy - (153 * mp + 2) // 5 + 1
+
+
+def sched_yearly(start_day, end_day, yearly):
+    """The marker counts only with both dates set."""
+    return bool(yearly) and start_day != 0 and end_day != 0
+
+
+def sched_dates_match(start_day, end_day, yearly, day):
+    """Does day number `day` lie in the window's dates? One year's dates:
+    start_day <= day < end_day, 0 = no bound. Every year: the same on (month,
+    day) pairs, across the new year when the end's pair is the earlier one,
+    and the whole year when the two pairs are equal."""
+    if sched_yearly(start_day, end_day, yearly):
+        s, e, d = sched_month_day(start_day), sched_month_day(end_day), sched_month_day(day)
+        if s == e:
+            return True
+        return s <= d < e if s < e else (d >= s or d < e)
+    if start_day and day < start_day:
+        return False
+    if end_day and day >= end_day:
+        return False
+    return True
+
+
+def sched_window_active(block, local, clock_valid=True):
+    """Does the window apply at local epoch `local` (zone_local_epoch of the
+    UTC time)? Hour, then weekday and date of the day the window started on:
+    the hours after midnight of a window that runs past midnight belong to
+    the day before. clock_valid False judges the hours alone."""
+    w = _win(block)
+    hour = local % 86400 // 3600
+    if not sched_hour_bits(w["start_hour"], w["end_hour"]) >> hour & 1:
+        return False
+    if not clock_valid:
+        return True
+    start = 0 if w["start_hour"] >= 24 else w["start_hour"]
+    end = 23 if w["end_hour"] >= 24 else w["end_hour"]
+    ref = local
+    if start > end and hour <= end:
+        ref = local - 86400 if local >= 86400 else 0
+    day = ref // 86400
+    if not sched_day_bits(w["day_mask"]) >> ((day + 3) % 7) & 1:
+        return False
+    return sched_dates_match(w["start_day"], w["end_day"], w["yearly"], day)
+
+
+def sched_active_block(blocks, utc, std_qh=0, dst=0):
+    """The block the collar runs at UTC epoch `utc`: the FIRST whose window
+    applies, so where two blocks share an hour the earlier one has it. -1 =
+    none (the collar sleeps to the next hour a block applies). Before
+    clock_valid_epoch the weekdays and dates are ignored."""
+    local = zone_local_epoch(utc, std_qh, dst)
+    valid = utc >= SCHED["clock_valid_epoch"]
+    for i, b in enumerate(blocks[:SCHED["max_blocks"]]):
+        if sched_window_active(b, local, valid):
+            return i
+    return -1
+
+
+_LEAP_YEAR_DAY0 = 10957     # 2000-01-01: 366 days that hold every (month, day)
+
+
+def sched_calendar_covers(j, i):
+    """Rail 11's question: does block j apply on every weekday and date block
+    i can? True only when it is certain, so a schedule that can run is never
+    refused: a block with one year's dates never covers one that repeats every
+    year (unless it has no dates at all)."""
+    a, b = _win(j), _win(i)
+    if sched_day_bits(b["day_mask"]) & ~sched_day_bits(a["day_mask"]):
+        return False
+    jy = sched_yearly(a["start_day"], a["end_day"], a["yearly"])
+    iy = sched_yearly(b["start_day"], b["end_day"], b["yearly"])
+    if not jy and not a["start_day"] and not a["end_day"]:
+        return True                                   # j has no dates
+    if jy and sched_month_day(a["start_day"]) == sched_month_day(a["end_day"]):
+        return True                                   # j is the whole year, every year
+    if iy:
+        if not jy:
+            return False
+        return all(sched_dates_match(a["start_day"], a["end_day"], 1, d)
+                   for d in range(_LEAP_YEAR_DAY0, _LEAP_YEAR_DAY0 + 366)
+                   if sched_dates_match(b["start_day"], b["end_day"], 1, d))
+    if jy:
+        if not b["start_day"] or not b["end_day"] or b["end_day"] - b["start_day"] > 366:
+            return False
+        return all(sched_dates_match(a["start_day"], a["end_day"], 1, d)
+                   for d in range(b["start_day"], b["end_day"]))
+    if a["start_day"] and (not b["start_day"] or b["start_day"] < a["start_day"]):
+        return False
+    if a["end_day"] and (not b["end_day"] or b["end_day"] > a["end_day"]):
+        return False
+    return True
+
+
+def sched_hour_parts(start_hour, end_hour):
+    """(head, tail) of sched_hour_bits: the hours on the day the window
+    starts, and, for a window that runs past midnight, the hours after
+    midnight, which belong to the day before."""
+    start = 0 if start_hour >= 24 else start_hour
+    end = 23 if end_hour >= 24 else end_hour
+    bits = sched_hour_bits(start_hour, end_hour)
+    if start > end:
+        tail = (1 << (end + 1)) - 1
+        return bits & ~tail, tail
+    return bits, 0
+
+
+def sched_always(block):
+    """A window with no weekday and no date limit (or the whole year, every year)."""
+    w = _win(block)
+    if sched_day_bits(w["day_mask"]) != 0x7F:
+        return False
+    if sched_yearly(w["start_day"], w["end_day"], w["yearly"]):
+        return sched_month_day(w["start_day"]) == sched_month_day(w["end_day"])
+    return not w["start_day"] and not w["end_day"]
+
+
+def sched_starved(blocks):
+    """Rail 11 (SCHED_RAIL_SLOT_STARVED): True when a block can never run,
+    every one of its hours taken by earlier blocks that cover its weekdays
+    and dates. Overlap itself is not refused. The hours after midnight of a
+    block that runs past midnight fall on the NEXT day, so an earlier block
+    takes them only with its own hours after midnight (the same starting
+    day), or when it has no weekday or date limit at all; likewise a block's
+    hours before midnight are taken by an earlier block's hours after
+    midnight only when that block has no limit."""
+    bl = blocks[:SCHED["max_blocks"]]
+    for i in range(1, len(bl)):
+        w = _win(bl[i])
+        head, tail = sched_hour_parts(w["start_hour"], w["end_hour"])
+        for j in range(i):
+            x = _win(bl[j])
+            jh, jt = sched_hour_parts(x["start_hour"], x["end_hour"])
+            if sched_calendar_covers(bl[j], bl[i]):
+                head &= ~jh
+                tail &= ~jt
+            if sched_always(bl[j]):
+                head &= ~jt
+                tail &= ~jh
+        if head == 0 and tail == 0:
+            return True
+    return False
+
+
+def sched_overlap(blocks):
+    """The retired rail 6: True when two blocks with the same weekdays, dates
+    and yearly marker share an hour. Firmware before SCHED_OVERLAP_MIN_FW_BUILD
+    refuses a config transaction (remote push, Bluetooth tunnel) for which
+    this is True; a writer cuts the later block's hours for such a collar."""
+    bl = [_win(b) for b in blocks[:SCHED["max_blocks"]]]
+    for i in range(len(bl)):
+        for j in range(i + 1, len(bl)):
+            a, b = bl[i], bl[j]
+            if (sched_hour_bits(a["start_hour"], a["end_hour"]) & sched_hour_bits(b["start_hour"], b["end_hour"])
+                    and sched_day_bits(a["day_mask"]) == sched_day_bits(b["day_mask"])
+                    and (a["start_day"], a["end_day"], bool(a["yearly"])) == (b["start_day"], b["end_day"], bool(b["yearly"]))):
+                return True
+    return False
+
+
+def sched_writer_version_needed(blocks, std_qh=0, dst=0):
+    """The writer_version a collar holding this schedule asks of a
+    whole-packet Bluetooth writer (0 = any writer is taken)."""
+    V = SCHED["writer_version"]
+    ws = [_win(b) for b in blocks[:SCHED["max_blocks"]]]
+    if any(sched_yearly(w["start_day"], w["end_day"], w["yearly"]) for w in ws):
+        return V["yearly"]
+    if std_qh != 0 or dst != 0:
+        return V["zone"]
+    if any(int(b.get("lora_wake_interval_s", 0) or 0) > 0 for b in blocks[:SCHED["max_blocks"]]):
+        return V["lora_wake"]
+    if any((w["day_mask"] & 0x7F) or w["start_day"] or w["end_day"] for w in ws):
+        return V["calendar"]
+    return 0
+
+
+# The messages of a block, (field number, name[, message]) in field order:
+# every scalar is a varint (uint32, bool, enum).
+_PB_BLOCK = {
+    "TimeWindow": ((1, "start_hour"), (2, "end_hour"), (3, "day_mask"), (4, "start_day"), (5, "end_day"),
+                   (6, "yearly")),
+    "SamplingConfig": ((1, "enabled"), (2, "sample_interval_min")),
+    "GPSConfig": ((1, "enabled"), (2, "sample_interval_min"), (3, "accuracy"), (4, "dynamic_sampling_mode"),
+                  (5, "medium_motion_vedba_threshold_x100"), (6, "medium_motion_gps_interval_min"),
+                  (7, "high_motion_vedba_threshold_x100"), (8, "high_motion_gps_interval_min"),
+                  (9, "lorawan_tx_on_gps_fix"), (10, "lora_tx_on_gps_fix")),
+    "MicrophoneConfig": ((1, "enabled"), (2, "continuous_mode"), (3, "sample_length_min"),
+                         (4, "sample_window_min"), (5, "sample_rate"), (6, "bit_depth"), (7, "sensitivity"),
+                         (8, "codec"), (9, "lsb_drop")),
+    "AccelerometerConfig": ((1, "enabled"), (2, "sample_rate"), (3, "sensitivity")),
+    "MagnetometerConfig": ((1, "enabled"), (2, "sample_interval_s"), (3, "sample_rate_hz")),
+    "ScheduleConfig": ((1, "window", "TimeWindow"), (2, "light", "SamplingConfig"),
+                       (3, "environmental", "SamplingConfig"), (4, "particulate", "SamplingConfig"),
+                       (5, "gps", "GPSConfig"), (6, "microphone", "MicrophoneConfig"),
+                       (7, "accelerometer", "AccelerometerConfig"), (8, "lorawan_enabled"),
+                       (9, "lorawan_send_interval_min"), (10, "lora_enabled"), (11, "lora_send_interval_min"),
+                       (12, "magnetometer", "MagnetometerConfig"), (13, "lora_wake_interval_s")),
+}
+
+
+def _pb_message(name, values, as_saved):
+    out = bytearray()
+    for f in _PB_BLOCK[name]:
+        v = values.get(f[1])
+        if len(f) == 3:
+            # As the collar saves a block: the window always there (empty when
+            # all 0), a sensor's settings only when it is switched on.
+            present = (f[1] == "window" or bool((v or {}).get("enabled"))) if as_saved else v is not None
+            if present:
+                body = _pb_message(f[2], v or {}, as_saved)
+                out += _enc_varint(f[0] << 3 | 2) + _enc_varint(len(body)) + body
+        elif v:
+            out += _enc_varint(f[0] << 3) + _enc_varint(int(v))
+    return bytes(out)
+
+
+def sched_window_bytes(window):
+    """ble.proto TimeWindow: a zero field is not encoded."""
+    return _pb_message("TimeWindow", _win(window), False)
+
+
+def sched_cfg_window_bytes(window, fields=("start_hour", "end_hour", "day_mask", "start_day", "end_day", "yearly")):
+    """downlink.proto ConfigTimeWindow with `fields` present: every field is
+    optional there, so a present 0 is encoded (an explicit yearly 0 makes the
+    dates one year's again) and an absent field leaves the collar's value."""
+    w, out = _win(window), bytearray()
+    for num, name in _PB_BLOCK["TimeWindow"]:
+        if name in fields:
+            out += _enc_varint(num << 3) + _enc_varint(w[name])
+    return bytes(out)
+
+
+def sched_block_bytes(block):
+    """A block's ScheduleConfig bytes as the collar saves it, the bytes the
+    fingerprint is taken over."""
+    return _pb_message("ScheduleConfig", block, True)
+
+
+def sched_fingerprint(block_bytes, std_qh=0, dst=0):
+    """CfgEchoPacket.sched_fp: CRC-32 over each kept block's bytes
+    (sched_block_bytes), each preceded by its length as two bytes little
+    endian, then the zone's two numbers as one byte each. Not engaged, not
+    the mortality settings, the fences or the battery levels. The collar
+    keeps as many blocks as it counts in use: a block with hours 0 to 0 and
+    everything switched off is not counted (its settings file cannot tell
+    it from an unused column), so a writer never sends one."""
+    buf = b"".join(len(b).to_bytes(2, "little") + b for b in block_bytes)
+    return crc32(buf + bytes([std_qh & 0xFF, dst & 0xFF]))
+
+
+def names_bytes_ok(name, limit):
+    """The collar's rule for one name's bytes: within the limit, well-formed
+    UTF-8, no character below U+0020, none of U+007F..U+009F, no comma, no
+    space at either end. Empty is no name and is fine."""
+    if len(name) > limit or name[:1] == b" " or name[-1:] == b" ":
+        return False
+    try:
+        text = name.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return not any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F or c == "," for c in text)
+
+
+def names_cut(name, limit):
+    """Bytes cut to the limit on a character boundary, then the spaces a cut
+    can leave at the end dropped."""
+    if len(name) > limit:
+        n = limit
+        while n > 0 and name[n] & 0xC0 == 0x80:
+            n -= 1
+        name = name[:n]
+    return name.rstrip(b" ")
+
+
+def names_clean(text, limit):
+    """What a writer does with a name a person typed: the white space at both
+    ends dropped, cut to the limit on a character boundary. None when a
+    character is not allowed (the writer says so; it does not drop it)."""
+    b = names_cut(text.strip(" \t\n\v\f\r").encode("utf-8"), limit)
+    return b.decode("utf-8") if names_bytes_ok(b, limit) else None
+
+
+def names_encode(fp, schedule="", blocks=()):
+    """The names record. fp: the fingerprint the names are for (0 in a write =
+    the schedule the collar holds now). ValueError for a name that is not allowed."""
+    names = [schedule] + (list(blocks) + [""] * NAMES["blocks"])[:NAMES["blocks"]]
+    out = bytearray([NAMES["format"]]) + (fp & 0xFFFFFFFF).to_bytes(4, "little")
+    for k, text in enumerate(names):
+        b = text.encode("utf-8")
+        if not names_bytes_ok(b, NAMES["schedule_max"] if k == 0 else NAMES["block_max"]):
+            raise ValueError("name %d is not allowed: %r" % (k, text))
+        out += bytes([len(b)]) + b
+    return bytes(out)
+
+
+def names_decode(record):
+    """{"fp", "schedule", "blocks": [5]} of a names record, or None for
+    anything the collar refuses (names_status 4)."""
+    if not 5 <= len(record) <= NAMES["record_max"] or record[0] != NAMES["format"]:
+        return None
+    fp, i, names = int.from_bytes(record[1:5], "little"), 5, []
+    for k in range(1 + NAMES["blocks"]):
+        if i >= len(record):
+            return None
+        n = record[i]
+        b = record[i + 1:i + 1 + n]
+        if len(b) != n or not names_bytes_ok(b, NAMES["schedule_max"] if k == 0 else NAMES["block_max"]):
+            return None
+        names.append(b.decode("utf-8"))
+        i += 1 + n
+    if i != len(record):
+        return None
+    return {"fp": fp, "schedule": names[0], "blocks": names[1:]}
+
+
+def names_from_csv(rows):
+    """The names a CONFIG.CSV gives. rows: {key: the value's bytes as the
+    collar's parser hands it over (white space at both ends gone, cut at the
+    first comma)}; a key that is missing has no row. A value over its limit
+    is cut on a character boundary; one that is then not allowed is no name.
+    "fp" is None without a readable schedule_names_for row (eight hex
+    digits): the names are then for the schedule of the same file."""
+    C = NAMES["csv"]
+
+    def one(key, limit):
+        b = names_cut(bytes(rows.get(key, b"")).strip(b" \t\n\v\f\r"), limit)
+        return b.decode("utf-8") if names_bytes_ok(b, limit) else ""
+
+    schedule = one(C["schedule"], NAMES["schedule_max"])
+    blocks = [one("%s%d" % (C["block_prefix"], k + 1), NAMES["block_max"]) for k in range(NAMES["blocks"])]
+    raw = bytes(rows.get(C["for"], b"")).strip(b" \t\n\v\f\r")
+    fp = int(raw, 16) if re.fullmatch(rb"[0-9A-Fa-f]{8}", raw) else None
+    return {"fp": fp, "schedule": schedule, "blocks": blocks}
+
+
+def names_to_csv(fp, schedule="", blocks=()):
+    """The rows the collar writes, in file order: only the names that are not
+    empty, then schedule_names_for; nothing at all when every name is empty.
+    A configurator writes the same rows without schedule_names_for."""
+    C = NAMES["csv"]
+    rows = [(C["schedule"], schedule)] if schedule else []
+    rows += [("%s%d" % (C["block_prefix"], k + 1), b) for k, b in enumerate(list(blocks)[:NAMES["blocks"]]) if b]
+    if rows and fp is not None:
+        rows.append((C["for"], "%08X" % (fp & 0xFFFFFFFF)))
+    return rows

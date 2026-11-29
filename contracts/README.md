@@ -5,8 +5,8 @@ test vectors every implementation runs. Added 2026-10-16.
 
 | File | What it is |
 |---|---|
-| `collarid_contracts.json` | The spec: the Bluetooth service and characteristics, the radio's capability answer, the firmware-update protocol, how a collar reports its build, the ErrorFlags bits, the CONFIG.CSV keys, the direct-radio regions (`direct_regions`: rule sets and their bands, countries, devices, constants). |
-| `reference.py` | The reference implementation. When two repos disagree, this decides. Direct-radio regions: the `dr_*` functions and `DrAirAccount`. |
+| `collarid_contracts.json` | The spec: the Bluetooth service and characteristics, the radio's capability answer, the firmware-update protocol, how a collar reports its build, the ErrorFlags bits, the CONFIG.CSV keys, the direct-radio regions (`direct_regions`: rule sets and their bands, countries, devices, constants), the time blocks and their names (`schedule_blocks`, `schedule_names`, 2026-11-28). |
+| `reference.py` | The reference implementation. When two repos disagree, this decides. Direct-radio regions: the `dr_*` functions and `DrAirAccount`. Time blocks: `sched_*` (which block runs, dates every year, the rail that is left, the fingerprint) and `names_*` (the names record and its CONFIG.CSV rows). |
 | `make_vectors.py` | Makes `../test_vectors/contracts_v1.json` from `reference.py`. |
 | `generate.py` | Makes `generated/`: the same constants as a C header, TypeScript, JavaScript (browser global `CollarIDContracts` or a node module) and Python. Each carries `CONTRACTS_SHA256`, the hash of the spec it came from, and `DIRECT_REGIONS_SHA256`, the hash of the region table alone. Also makes `../beacon/c/direct_rules_table.c`, the table the C engine `../beacon/c/direct_rules.[ch]` links against (`dr_contracts_sha256`, `dr_table_sha256`); `--check` covers it. |
 | `sync.py` | Copies the spec, the vectors and the right generated file into each repo checked out beside this one. `--check` lists what is stale. |
