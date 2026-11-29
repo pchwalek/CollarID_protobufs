@@ -208,7 +208,8 @@ class GeneratedC(unittest.TestCase):
             self.assertRegex(fl, r"\b%s,\s+%d\)" % (name, num))
         # old: BLE_WINDOW_SIZE 42 (before the image fields, 2026-11-26)
         self.assertRegex(read("downlink.pb.h"), r"#define BLE_WINDOW_SIZE\s+154\b")
-        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1030\b")
+        # old: DOWNLINK_PACKET_SIZE 1030 (before ConfigTimeWindow.yearly, 2 B, 2026-11-28)
+        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1032\b")
         for f in ("uint32_t image_len;", "pb_byte_t image_sha256[32];", "uint32_t image_build;",
                   "pb_byte_t image_sig[64];"):
             self.assertIn(f, s)

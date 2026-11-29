@@ -356,6 +356,15 @@ message ConfigTimeWindow {
   optional uint32 day_mask  = 3;  // bit 0 = Monday .. bit 6 = Sunday
   optional uint32 start_day = 4;  // UTC day number (epoch/86400); 0 = none
   optional uint32 end_day   = 5;  // UTC day number, exclusive; 0 = none
+  // Dates that repeat every year, the same rule as ble.proto
+  // TimeWindow.yearly (2026-11-28; fw gate SCHED_YEARLY_MIN_FW_BUILD, set at
+  // merge): with both dates set, only their month and day count. Absent
+  // leaves the slot's marker alone, an explicit false makes the dates one
+  // year's again. 2 B: all six fields in one fragment are 29 B with the
+  // epoch-less wrapper, inside the 33 B RX2 floor. Firmware before the gate
+  // skips it and runs the dates once. The collar's report carries it only
+  // when it is set.
+  optional bool   yearly    = 6;
 }
 
 // Accelerometer (~4 bytes)

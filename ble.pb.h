@@ -253,6 +253,28 @@ typedef struct time_window { /* 2 bytes for a plain daily window */
     uint32_t day_mask; /* bit 0 = Monday .. bit 6 = Sunday; 0 = every day */
     uint32_t start_day; /* first day the window applies; 0 = no start bound */
     uint32_t end_day; /* first day it NO LONGER applies (exclusive); 0 = none */
+    /* Dates that repeat every year (2026-11-28, collarID_thread
+ docs/DESIGN_schedule_names_yearly.md; fw gate SCHED_YEARLY_MIN_FW_BUILD,
+ set at merge). When true AND start_day and end_day are both set, only
+ the month and day of the two dates count, never their year: the window
+ applies on a date whose (month, day) lies from start_day's (month, day)
+ up to, not including, end_day's, and across the new year when end_day's
+ (month, day) comes earlier in the year than start_day's (1 Nov to
+ 1 Mar). The same (month, day) on both is the whole year. The date judged
+ is the one start_day / end_day are judged against today: the schedule
+ zone's local date, the day before for the hours after midnight of a
+ window that runs past midnight; until the clock is valid the dates are
+ ignored. Compared as (month, day) pairs, so 29 February needs no rule: a
+ start on 29 Feb begins on 1 Mar in a year without one, and an end on
+ 29 Feb stops after 28 Feb in every year. With one date or none set the
+ marker does nothing.
+ A writer sets start_day and end_day to the coming occurrence (the one
+ under way, if today is inside it), end_day above start_day and at most
+ 366 days after it: firmware before the gate skips the field and runs
+ those dates once, so the first year is right. false is never encoded:
+ a schedule without a yearly window keeps its bytes and its sched_crc.
+ CONFIG.CSV row `yearly`. */
+    bool yearly;
 } time_window_t;
 
 /* Enabled/disabled and sample interval for each sensor */
@@ -535,6 +557,7 @@ typedef struct beacon_key_report {
 
 typedef PB_BYTES_ARRAY_T(88) cfg_echo_packet_fence_report_t;
 typedef PB_BYTES_ARRAY_T(128) cfg_echo_packet_slot_report_t;
+typedef PB_BYTES_ARRAY_T(131) cfg_echo_packet_sched_names_t;
 /* The BLE tunnel echo body. fence_report (ble_query=2 responses) is a
  version-tagged fixed binary record, NOT ConfigFragment framing: GeoPoint
  coordinates are plain int32, so a negative (western/southern) coordinate
@@ -626,10 +649,45 @@ typedef struct cfg_echo_packet {
       (no decode, another payload arm, or longer than 640 B) */
     uint32_t sched_part_status;
     uint32_t sched_part_next;
+    /* Names (ScheduleConfigPacket.sched_names, 2026-11-28): the answer to a
+ names write and to ble_query = 4. Absent (0) on every other echo and on
+ firmware that predates names, which is how a client tells the collar
+ keeps none.
+   1  names are held and they are for the schedule the collar holds now:
+      sched_names is the record. Show them.
+   2  no names are held
+   3  the names in this write were saved (or, all six empty, cleared)
+   4  refused, nothing changed: not a names record (the format byte, a
+      length past its limit or past the end, bytes left over, over
+      131 B), or a name holds a byte that is not allowed
+   5  refused, nothing changed: the record's fingerprint is neither 0
+      nor the schedule's (sched_fp)
+   6  names are held, for another schedule than the one the collar holds
+      now (a schedule came later without names): sched_names is the
+      record, with its own fingerprint. Do not show them.
+   7  as 3, but there is no card in the collar: the names are kept only
+      until it restarts
+ sched_fp, on every echo that carries a names_status: the fingerprint
+ of the schedule the collar holds now. It covers the time blocks and
+ the schedule zone and nothing else (not engaged, not the mortality
+ settings, the fences or the battery levels that sched_crc also covers,
+ so engaging a collar or a fired release does not unmatch its names):
+ CRC-32 (IEEE, as zlib) over, for each block the collar keeps, the
+ length of its ScheduleConfig bytes as two bytes little endian and those
+ bytes as the collar saves them, then zone_std_qh and zone_dst as one
+ byte each. Only the collar computes it; a client reads it here and
+ never needs to. contracts/reference.py sched_fingerprint and the
+ schedule_fingerprint vectors have worked examples.
+ A names echo carries neither beacon_key nor mag_cal (as the report
+ echoes): with the largest record it is at most 180 B of the 182 B read. */
+    uint32_t names_status;
+    uint32_t sched_fp;
+    cfg_echo_packet_sched_names_t sched_names; /* the names record, max 131 B */
 } cfg_echo_packet_t;
 
 typedef PB_BYTES_ARRAY_T(96) schedule_config_packet_cfg_downlink_t;
 typedef PB_BYTES_ARRAY_T(128) schedule_config_packet_sched_part_t;
+typedef PB_BYTES_ARRAY_T(176) schedule_config_packet_sched_names_t;
 /* can include multiple schedules */
 typedef struct schedule_config_packet {
     bool engaged;
@@ -663,7 +721,10 @@ typedef struct schedule_config_packet {
    3|(N<<8) = echo schedule slot N (0..4) as a ScheduleConfig message
               (fw 358): slot-by-slot read-back for schedules too large for
               the resting blob to survive the radios (one Bluetooth read
-              carries 182 B; both radios cast the blob length to a byte) */
+              carries 182 B; both radios cast the blob length to a byte)
+   4        = echo the schedule's and time blocks' names (sched_names
+              below; fw gate SCHED_NAMES_MIN_FW_BUILD). Firmware before
+              the gate answers with a plain status echo. */
     uint32_t ble_query;
     /* Collar -> webapp echo. Pushed after a tunnel frame that produced a
  verdict, and after every ble_query. Deliberately a FIELD on this message,
@@ -690,7 +751,11 @@ typedef struct schedule_config_packet {
        listening slot is still taken from older writers.
    3 = knows zone_std_qh / zone_dst (fw gate: SCHEDULE_ZONE_MIN_FW_BUILD,
        set at merge). A collar whose schedule has a zone refuses a
-       schedule write from a version below 3. */
+       schedule write from a version below 3.
+   4 = knows TimeWindow.yearly (fw gate: SCHED_YEARLY_MIN_FW_BUILD, set
+       at merge). A collar whose schedule has a window that repeats every
+       year (yearly with both dates set) refuses a schedule write from a
+       version below 4: it would write the dates back as one year only. */
     uint32_t writer_version;
     /* Schedule zone (2026-11-23, contracts schedule_zone, collarID_thread
  docs/DESIGN_schedule_zone.md). When either is not 0 the schedule's hours,
@@ -733,6 +798,39 @@ typedef struct schedule_config_packet {
     uint32_t sched_part_total;
     uint32_t sched_part_len;
     uint32_t sched_part_crc;
+    /* Names (2026-11-28, collarID_thread docs/DESIGN_schedule_names_yearly.md;
+ fw gate SCHED_NAMES_MIN_FW_BUILD, set at merge). A schedule has a name
+ ("Yellowstone Starter") and each time block may have one ("Dawn
+ chorus"). The collar never acts on them: it keeps them, in CONFIG.CSV,
+ so a phone with no signal can show them. They are no part of the
+ schedule: they never change sched_crc, never travel by LoRaWAN or the
+ direct radio, and add nothing to a downlink.
+
+ sched_names is the names record (contracts schedule_names, reference.py
+ names_encode / names_decode), at most 131 B:
+   [0]     1, the record's format
+   [1..4]  the fingerprint of the schedule the names are for, little
+           endian (CfgEchoPacket.sched_fp)
+   then six names, the schedule's and blocks 1..5 in the collar's slot
+   order, each one length byte and that many bytes of UTF-8: the
+   schedule's at most 30 B, a block's at most 18 B, 0 = no name.
+ No character below U+0020, no U+007F and no comma (the settings file
+ cannot hold them); no space at either end.
+
+ To write: after the schedule is on the collar, ONE schedule-arm frame
+ with sched_names and ble_query = 1 (so firmware before the gate takes it
+ as a status query and changes nothing; its echo has no names_status,
+ which is how a writer learns the collar keeps no names). The record's
+ fingerprint is 0 ("the schedule you hold now") or the sched_fp the
+ collar last echoed; any other value is refused. All six names empty
+ clears the names. The echo carries names_status and sched_fp.
+ To read: a frame with ble_query = 4; the echo carries names_status,
+ sched_fp and, when names are held, the record in CfgEchoPacket
+ .sched_names. A reader shows names only when names_status is 1 (the
+ record's fingerprint is the fingerprint of the schedule held now).
+ The field holds 176 B so that any frame that fits one 182 B write
+ decodes; a record over 131 B is refused (names_status 4), not cut. */
+    schedule_config_packet_sched_names_t sched_names;
 } schedule_config_packet_t;
 
 typedef struct simple_sensor_reading {
@@ -1022,7 +1120,7 @@ extern "C" {
 
 
 /* Initializer values for message structs */
-#define TIME_WINDOW_INIT_DEFAULT                 {0, 0, 0, 0, 0}
+#define TIME_WINDOW_INIT_DEFAULT                 {0, 0, 0, 0, 0, 0}
 #define SAMPLING_CONFIG_INIT_DEFAULT             {0, 0}
 #define GPS_CONFIG_INIT_DEFAULT                  {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define RADIO_OTAA_INIT_DEFAULT                  {{0}, {0}, {0}, {0}}
@@ -1036,8 +1134,8 @@ extern "C" {
 #define ACCELEROMETER_CONFIG_INIT_DEFAULT        {0, _ACCEL_SAMPLE_RATE_MIN, _ACCEL_SENSITIVITY_MIN}
 #define MAGNETOMETER_CONFIG_INIT_DEFAULT         {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_DEFAULT             {false, TIME_WINDOW_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, GPS_CONFIG_INIT_DEFAULT, false, MICROPHONE_CONFIG_INIT_DEFAULT, false, ACCELEROMETER_CONFIG_INIT_DEFAULT, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_DEFAULT, 0}
-#define SCHEDULE_CONFIG_PACKET_INIT_DEFAULT      {0, 0, {SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_DEFAULT, 0, 0, 0, {0, {0}}, 0, 0, 0, 0}
-#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0}
+#define SCHEDULE_CONFIG_PACKET_INIT_DEFAULT      {0, 0, {SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_DEFAULT, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
+#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}}
 #define MAG_CAL_REPORT_INIT_DEFAULT              {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_DEFAULT           {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_DEFAULT       {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1047,7 +1145,7 @@ extern "C" {
 #define PERIPHERAL_PACKET_INIT_DEFAULT           {{0}, _PERIPHERAL_TYPE_MIN}
 #define PERIPHERAL_INFO_INIT_DEFAULT             {{{NULL}, NULL}}
 #define BLE_PACKET_INIT_DEFAULT                  {false, PACKET_HEADER_INIT_DEFAULT, 0, {SCHEDULE_CONFIG_PACKET_INIT_DEFAULT}}
-#define TIME_WINDOW_INIT_ZERO                    {0, 0, 0, 0, 0}
+#define TIME_WINDOW_INIT_ZERO                    {0, 0, 0, 0, 0, 0}
 #define SAMPLING_CONFIG_INIT_ZERO                {0, 0}
 #define GPS_CONFIG_INIT_ZERO                     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 #define RADIO_OTAA_INIT_ZERO                     {{0}, {0}, {0}, {0}}
@@ -1061,8 +1159,8 @@ extern "C" {
 #define ACCELEROMETER_CONFIG_INIT_ZERO           {0, _ACCEL_SAMPLE_RATE_MIN, _ACCEL_SENSITIVITY_MIN}
 #define MAGNETOMETER_CONFIG_INIT_ZERO            {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_ZERO                {false, TIME_WINDOW_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, GPS_CONFIG_INIT_ZERO, false, MICROPHONE_CONFIG_INIT_ZERO, false, ACCELEROMETER_CONFIG_INIT_ZERO, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_ZERO, 0}
-#define SCHEDULE_CONFIG_PACKET_INIT_ZERO         {0, 0, {SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_ZERO, 0, 0, 0, {0, {0}}, 0, 0, 0, 0}
-#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0}
+#define SCHEDULE_CONFIG_PACKET_INIT_ZERO         {0, 0, {SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_ZERO, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
+#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}}
 #define MAG_CAL_REPORT_INIT_ZERO                 {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_ZERO              {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_ZERO          {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1079,6 +1177,7 @@ extern "C" {
 #define TIME_WINDOW_DAY_MASK_TAG                 3
 #define TIME_WINDOW_START_DAY_TAG                4
 #define TIME_WINDOW_END_DAY_TAG                  5
+#define TIME_WINDOW_YEARLY_TAG                   6
 #define SAMPLING_CONFIG_ENABLED_TAG              1
 #define SAMPLING_CONFIG_SAMPLE_INTERVAL_MIN_TAG  2
 #define GPS_CONFIG_ENABLED_TAG                   1
@@ -1191,6 +1290,9 @@ extern "C" {
 #define CFG_ECHO_PACKET_CMD_RESULT_TAG           17
 #define CFG_ECHO_PACKET_SCHED_PART_STATUS_TAG    18
 #define CFG_ECHO_PACKET_SCHED_PART_NEXT_TAG      19
+#define CFG_ECHO_PACKET_NAMES_STATUS_TAG         20
+#define CFG_ECHO_PACKET_SCHED_FP_TAG             21
+#define CFG_ECHO_PACKET_SCHED_NAMES_TAG          22
 #define SCHEDULE_CONFIG_PACKET_ENGAGED_TAG       1
 #define SCHEDULE_CONFIG_PACKET_SCHEDULES_TAG     2
 #define SCHEDULE_CONFIG_PACKET_SPECIAL_MODE_TAG  3
@@ -1205,6 +1307,7 @@ extern "C" {
 #define SCHEDULE_CONFIG_PACKET_SCHED_PART_TOTAL_TAG 12
 #define SCHEDULE_CONFIG_PACKET_SCHED_PART_LEN_TAG 13
 #define SCHEDULE_CONFIG_PACKET_SCHED_PART_CRC_TAG 14
+#define SCHEDULE_CONFIG_PACKET_SCHED_NAMES_TAG   15
 #define SIMPLE_SENSOR_READING_INDEX_TAG          1
 #define SIMPLE_SENSOR_READING_TEMPERATURE_TAG    2
 #define SIMPLE_SENSOR_READING_HUMIDITY_TAG       3
@@ -1253,7 +1356,8 @@ X(a, STATIC,   SINGULAR, UINT32,   start_hour,        1) \
 X(a, STATIC,   SINGULAR, UINT32,   end_hour,          2) \
 X(a, STATIC,   SINGULAR, UINT32,   day_mask,          3) \
 X(a, STATIC,   SINGULAR, UINT32,   start_day,         4) \
-X(a, STATIC,   SINGULAR, UINT32,   end_day,           5)
+X(a, STATIC,   SINGULAR, UINT32,   end_day,           5) \
+X(a, STATIC,   SINGULAR, BOOL,     yearly,            6)
 #define TIME_WINDOW_CALLBACK NULL
 #define TIME_WINDOW_DEFAULT NULL
 
@@ -1414,7 +1518,8 @@ X(a, STATIC,   SINGULAR, BYTES,    sched_part,       10) \
 X(a, STATIC,   SINGULAR, UINT32,   sched_part_index,  11) \
 X(a, STATIC,   SINGULAR, UINT32,   sched_part_total,  12) \
 X(a, STATIC,   SINGULAR, UINT32,   sched_part_len,   13) \
-X(a, STATIC,   SINGULAR, UINT32,   sched_part_crc,   14)
+X(a, STATIC,   SINGULAR, UINT32,   sched_part_crc,   14) \
+X(a, STATIC,   SINGULAR, BYTES,    sched_names,      15)
 #define SCHEDULE_CONFIG_PACKET_CALLBACK NULL
 #define SCHEDULE_CONFIG_PACKET_DEFAULT NULL
 #define schedule_config_packet_t_schedules_MSGTYPE schedule_config_t
@@ -1439,7 +1544,10 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  beacon_key,       15) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  mag_cal,          16) \
 X(a, STATIC,   SINGULAR, UINT32,   cmd_result,       17) \
 X(a, STATIC,   SINGULAR, UINT32,   sched_part_status,  18) \
-X(a, STATIC,   SINGULAR, UINT32,   sched_part_next,  19)
+X(a, STATIC,   SINGULAR, UINT32,   sched_part_next,  19) \
+X(a, STATIC,   SINGULAR, UINT32,   names_status,     20) \
+X(a, STATIC,   SINGULAR, FIXED32,  sched_fp,         21) \
+X(a, STATIC,   SINGULAR, BYTES,    sched_names,      22)
 #define CFG_ECHO_PACKET_CALLBACK NULL
 #define CFG_ECHO_PACKET_DEFAULT NULL
 #define cfg_echo_packet_t_beacon_key_MSGTYPE beacon_key_report_t
@@ -1611,7 +1719,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define BATTERY_PROTECTION_REPORT_SIZE           16
 #define BEACON_KEY_REPORT_SIZE                   38
 #define BOARD_IDENTITY_SIZE                      4
-#define CFG_ECHO_PACKET_SIZE                     389
+#define CFG_ECHO_PACKET_SIZE                     537
 #define GPS_CONFIG_SIZE                          44
 #define LOST_MODE_CONFIG_SIZE                    23
 #define LO_RA_CONFIG_SIZE                        41
@@ -1625,11 +1733,11 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define RADIO_CONFIG_PACKET_SIZE                 191
 #define RADIO_OTAA_SIZE                          56
 #define SAMPLING_CONFIG_SIZE                     8
-#define SCHEDULE_CONFIG_PACKET_SIZE              1622
-#define SCHEDULE_CONFIG_SIZE                     186
+#define SCHEDULE_CONFIG_PACKET_SIZE              1959
+#define SCHEDULE_CONFIG_SIZE                     188
 #define SIMPLE_SENSOR_READING_SIZE               51
 #define SYSTEM_STATE_PACKET_SIZE                 240
-#define TIME_WINDOW_SIZE                         30
+#define TIME_WINDOW_SIZE                         32
 
 #ifdef __cplusplus
 } /* extern "C" */

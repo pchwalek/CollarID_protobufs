@@ -25,6 +25,28 @@ message TimeWindow {          // 2 bytes for a plain daily window
   uint32 day_mask  = 3; // bit 0 = Monday .. bit 6 = Sunday; 0 = every day
   uint32 start_day = 4; // first day the window applies; 0 = no start bound
   uint32 end_day   = 5; // first day it NO LONGER applies (exclusive); 0 = none
+  // Dates that repeat every year (2026-11-28, collarID_thread
+  // docs/DESIGN_schedule_names_yearly.md; fw gate SCHED_YEARLY_MIN_FW_BUILD,
+  // set at merge). When true AND start_day and end_day are both set, only
+  // the month and day of the two dates count, never their year: the window
+  // applies on a date whose (month, day) lies from start_day's (month, day)
+  // up to, not including, end_day's, and across the new year when end_day's
+  // (month, day) comes earlier in the year than start_day's (1 Nov to
+  // 1 Mar). The same (month, day) on both is the whole year. The date judged
+  // is the one start_day / end_day are judged against today: the schedule
+  // zone's local date, the day before for the hours after midnight of a
+  // window that runs past midnight; until the clock is valid the dates are
+  // ignored. Compared as (month, day) pairs, so 29 February needs no rule: a
+  // start on 29 Feb begins on 1 Mar in a year without one, and an end on
+  // 29 Feb stops after 28 Feb in every year. With one date or none set the
+  // marker does nothing.
+  // A writer sets start_day and end_day to the coming occurrence (the one
+  // under way, if today is inside it), end_day above start_day and at most
+  // 366 days after it: firmware before the gate skips the field and runs
+  // those dates once, so the first year is right. false is never encoded:
+  // a schedule without a yearly window keeps its bytes and its sched_crc.
+  // CONFIG.CSV row `yearly`.
+  bool   yearly    = 6;
 }
 // Enabled/disabled and sample interval for each sensor
 message SamplingConfig {
@@ -412,6 +434,9 @@ message ScheduleConfigPacket {
   //              (fw 358): slot-by-slot read-back for schedules too large for
   //              the resting blob to survive the radios (one Bluetooth read
   //              carries 182 B; both radios cast the blob length to a byte)
+  //   4        = echo the schedule's and time blocks' names (sched_names
+  //              below; fw gate SCHED_NAMES_MIN_FW_BUILD). Firmware before
+  //              the gate answers with a plain status echo.
   uint32 ble_query = 5;
 
   // Collar -> webapp echo. Pushed after a tunnel frame that produced a
@@ -439,6 +464,10 @@ message ScheduleConfigPacket {
   //   3 = knows zone_std_qh / zone_dst (fw gate: SCHEDULE_ZONE_MIN_FW_BUILD,
   //       set at merge). A collar whose schedule has a zone refuses a
   //       schedule write from a version below 3.
+  //   4 = knows TimeWindow.yearly (fw gate: SCHED_YEARLY_MIN_FW_BUILD, set
+  //       at merge). A collar whose schedule has a window that repeats every
+  //       year (yearly with both dates set) refuses a schedule write from a
+  //       version below 4: it would write the dates back as one year only.
   uint32 writer_version = 7;
 
   // Schedule zone (2026-11-23, contracts schedule_zone, collarID_thread
@@ -483,6 +512,40 @@ message ScheduleConfigPacket {
   uint32 sched_part_total = 12;
   uint32 sched_part_len   = 13;
   uint32 sched_part_crc   = 14;
+
+  // Names (2026-11-28, collarID_thread docs/DESIGN_schedule_names_yearly.md;
+  // fw gate SCHED_NAMES_MIN_FW_BUILD, set at merge). A schedule has a name
+  // ("Yellowstone Starter") and each time block may have one ("Dawn
+  // chorus"). The collar never acts on them: it keeps them, in CONFIG.CSV,
+  // so a phone with no signal can show them. They are no part of the
+  // schedule: they never change sched_crc, never travel by LoRaWAN or the
+  // direct radio, and add nothing to a downlink.
+  //
+  // sched_names is the names record (contracts schedule_names, reference.py
+  // names_encode / names_decode), at most 131 B:
+  //   [0]     1, the record's format
+  //   [1..4]  the fingerprint of the schedule the names are for, little
+  //           endian (CfgEchoPacket.sched_fp)
+  //   then six names, the schedule's and blocks 1..5 in the collar's slot
+  //   order, each one length byte and that many bytes of UTF-8: the
+  //   schedule's at most 30 B, a block's at most 18 B, 0 = no name.
+  // No character below U+0020, no U+007F and no comma (the settings file
+  // cannot hold them); no space at either end.
+  //
+  // To write: after the schedule is on the collar, ONE schedule-arm frame
+  // with sched_names and ble_query = 1 (so firmware before the gate takes it
+  // as a status query and changes nothing; its echo has no names_status,
+  // which is how a writer learns the collar keeps no names). The record's
+  // fingerprint is 0 ("the schedule you hold now") or the sched_fp the
+  // collar last echoed; any other value is refused. All six names empty
+  // clears the names. The echo carries names_status and sched_fp.
+  // To read: a frame with ble_query = 4; the echo carries names_status,
+  // sched_fp and, when names are held, the record in CfgEchoPacket
+  // .sched_names. A reader shows names only when names_status is 1 (the
+  // record's fingerprint is the fingerprint of the schedule held now).
+  // The field holds 176 B so that any frame that fits one 182 B write
+  // decodes; a record over 131 B is refused (names_status 4), not cut.
+  bytes  sched_names      = 15;
 }
 
 // The BLE tunnel echo body. fence_report (ble_query=2 responses) is a
@@ -577,6 +640,41 @@ message CfgEchoPacket {
   //      (no decode, another payload arm, or longer than 640 B)
   uint32 sched_part_status = 18;
   uint32 sched_part_next   = 19;
+  //
+  // Names (ScheduleConfigPacket.sched_names, 2026-11-28): the answer to a
+  // names write and to ble_query = 4. Absent (0) on every other echo and on
+  // firmware that predates names, which is how a client tells the collar
+  // keeps none.
+  //   1  names are held and they are for the schedule the collar holds now:
+  //      sched_names is the record. Show them.
+  //   2  no names are held
+  //   3  the names in this write were saved (or, all six empty, cleared)
+  //   4  refused, nothing changed: not a names record (the format byte, a
+  //      length past its limit or past the end, bytes left over, over
+  //      131 B), or a name holds a byte that is not allowed
+  //   5  refused, nothing changed: the record's fingerprint is neither 0
+  //      nor the schedule's (sched_fp)
+  //   6  names are held, for another schedule than the one the collar holds
+  //      now (a schedule came later without names): sched_names is the
+  //      record, with its own fingerprint. Do not show them.
+  //   7  as 3, but there is no card in the collar: the names are kept only
+  //      until it restarts
+  // sched_fp, on every echo that carries a names_status: the fingerprint
+  // of the schedule the collar holds now. It covers the time blocks and
+  // the schedule zone and nothing else (not engaged, not the mortality
+  // settings, the fences or the battery levels that sched_crc also covers,
+  // so engaging a collar or a fired release does not unmatch its names):
+  // CRC-32 (IEEE, as zlib) over, for each block the collar keeps, the
+  // length of its ScheduleConfig bytes as two bytes little endian and those
+  // bytes as the collar saves them, then zone_std_qh and zone_dst as one
+  // byte each. Only the collar computes it; a client reads it here and
+  // never needs to. contracts/reference.py sched_fingerprint and the
+  // schedule_fingerprint vectors have worked examples.
+  // A names echo carries neither beacon_key nor mag_cal (as the report
+  // echoes): with the largest record it is at most 180 B of the 182 B read.
+  uint32  names_status = 20;
+  fixed32 sched_fp     = 21;
+  bytes   sched_names  = 22;   // the names record, max 131 B
 }
 
 // ---- Magnetometer calibration report (CfgEchoPacket.mag_cal) ----

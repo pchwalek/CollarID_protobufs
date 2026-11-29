@@ -323,6 +323,16 @@ typedef struct config_time_window {
     uint32_t start_day; /* UTC day number (epoch/86400); 0 = none */
     bool has_end_day;
     uint32_t end_day; /* UTC day number, exclusive; 0 = none */
+    /* Dates that repeat every year, the same rule as ble.proto
+ TimeWindow.yearly (2026-11-28; fw gate SCHED_YEARLY_MIN_FW_BUILD, set at
+ merge): with both dates set, only their month and day count. Absent
+ leaves the slot's marker alone, an explicit false makes the dates one
+ year's again. 2 B: all six fields in one fragment are 29 B with the
+ epoch-less wrapper, inside the 33 B RX2 floor. Firmware before the gate
+ skips it and runs the dates once. The collar's report carries it only
+ when it is set. */
+    bool has_yearly;
+    bool yearly;
 } config_time_window_t;
 
 /* Accelerometer (~4 bytes) */
@@ -938,7 +948,7 @@ extern "C" {
 #define GEOFENCE_DATA_INIT_DEFAULT               {0, 0, {GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT}, 0}
 #define HIGH_FIX_PARAMS_INIT_DEFAULT             {0, 0}
 #define BEACON_KEY_SET_INIT_DEFAULT              {_BEACON_KEY_SLOT_MIN, 0, {0}, 0}
-#define CONFIG_TIME_WINDOW_INIT_DEFAULT          {false, 0, false, 0, false, 0, false, 0, false, 0}
+#define CONFIG_TIME_WINDOW_INIT_DEFAULT          {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_ACCELEROMETER_INIT_DEFAULT        {false, 0, false, 0, false, 0}
 #define CONFIG_MICROPHONE_INIT_DEFAULT           {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GPS_INIT_DEFAULT                  {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
@@ -963,7 +973,7 @@ extern "C" {
 #define GEOFENCE_DATA_INIT_ZERO                  {0, 0, {GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO}, 0}
 #define HIGH_FIX_PARAMS_INIT_ZERO                {0, 0}
 #define BEACON_KEY_SET_INIT_ZERO                 {_BEACON_KEY_SLOT_MIN, 0, {0}, 0}
-#define CONFIG_TIME_WINDOW_INIT_ZERO             {false, 0, false, 0, false, 0, false, 0, false, 0}
+#define CONFIG_TIME_WINDOW_INIT_ZERO             {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_ACCELEROMETER_INIT_ZERO           {false, 0, false, 0, false, 0}
 #define CONFIG_MICROPHONE_INIT_ZERO              {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GPS_INIT_ZERO                     {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
@@ -1002,6 +1012,7 @@ extern "C" {
 #define CONFIG_TIME_WINDOW_DAY_MASK_TAG          3
 #define CONFIG_TIME_WINDOW_START_DAY_TAG         4
 #define CONFIG_TIME_WINDOW_END_DAY_TAG           5
+#define CONFIG_TIME_WINDOW_YEARLY_TAG            6
 #define CONFIG_ACCELEROMETER_ENABLED_TAG         1
 #define CONFIG_ACCELEROMETER_SAMPLE_RATE_TAG     2
 #define CONFIG_ACCELEROMETER_SENSITIVITY_TAG     3
@@ -1166,7 +1177,8 @@ X(a, STATIC,   OPTIONAL, UINT32,   start_hour,        1) \
 X(a, STATIC,   OPTIONAL, UINT32,   end_hour,          2) \
 X(a, STATIC,   OPTIONAL, UINT32,   day_mask,          3) \
 X(a, STATIC,   OPTIONAL, UINT32,   start_day,         4) \
-X(a, STATIC,   OPTIONAL, UINT32,   end_day,           5)
+X(a, STATIC,   OPTIONAL, UINT32,   end_day,           5) \
+X(a, STATIC,   OPTIONAL, BOOL,     yearly,            6)
 #define CONFIG_TIME_WINDOW_CALLBACK NULL
 #define CONFIG_TIME_WINDOW_DEFAULT NULL
 
@@ -1463,7 +1475,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define BLE_WINDOW_SIZE                          154
 #define CARD_SUMMARY_REQUEST_SIZE                12
 #define CONFIG_ACCELEROMETER_SIZE                14
-#define CONFIG_FRAGMENT_SIZE                     481
+#define CONFIG_FRAGMENT_SIZE                     483
 #define CONFIG_GEOFENCE_SIZE                     86
 #define CONFIG_GPS_SIZE                          44
 #define CONFIG_MAGNETOMETER_SIZE                 14
@@ -1472,9 +1484,9 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define CONFIG_RADIO_TIMING_SIZE                 33
 #define CONFIG_SAMPLING_SIZE                     8
 #define CONFIG_SYSTEM_SIZE                       34
-#define CONFIG_TIME_WINDOW_SIZE                  30
+#define CONFIG_TIME_WINDOW_SIZE                  32
 #define CONFIG_ZONE_SIZE                         12
-#define DOWNLINK_PACKET_SIZE                     1030
+#define DOWNLINK_PACKET_SIZE                     1032
 #define FIND_MODE_SIZE                           12
 #define GEOFENCE_DATA_SIZE                       200
 #define GEO_POINT_SIZE                           22

@@ -16,6 +16,14 @@ ScheduleConfigPacket.cfg_downlink     max_size:96
 # part frame (BlePacket + ble_query + the part's index/total/len/crc) under the
 # 182 B single write, and five parts cover the largest whole (640 B).
 ScheduleConfigPacket.sched_part       max_size:128
+# sched_names (2026-11-28): the names record, at most 131 B (1 format byte,
+# 4 B fingerprint, six length bytes, 30 B for the schedule's name and 18 B
+# for each of five blocks'). The write field holds 176 B, the most a
+# schedule-arm frame of one 182 B write can carry, so an over-long record
+# still decodes and is refused by name (names_status 4) instead of failing
+# the whole frame. The echo's copy is the collar's own record: 131 B.
+ScheduleConfigPacket.sched_names      max_size:176
+CfgEchoPacket.sched_names             max_size:131
 CfgEchoPacket.fence_report            max_size:88
 # slot_report: one ScheduleConfig, nanopb-lean. 128 keeps the whole echo
 # BlePacket under the 182 B single-read limit for any realistic slot.

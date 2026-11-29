@@ -1092,6 +1092,29 @@ struct TimeWindow: Sendable {
   /// first day it NO LONGER applies (exclusive); 0 = none
   var endDay: UInt32 = 0
 
+  /// Dates that repeat every year (2026-11-28, collarID_thread
+  /// docs/DESIGN_schedule_names_yearly.md; fw gate SCHED_YEARLY_MIN_FW_BUILD,
+  /// set at merge). When true AND start_day and end_day are both set, only
+  /// the month and day of the two dates count, never their year: the window
+  /// applies on a date whose (month, day) lies from start_day's (month, day)
+  /// up to, not including, end_day's, and across the new year when end_day's
+  /// (month, day) comes earlier in the year than start_day's (1 Nov to
+  /// 1 Mar). The same (month, day) on both is the whole year. The date judged
+  /// is the one start_day / end_day are judged against today: the schedule
+  /// zone's local date, the day before for the hours after midnight of a
+  /// window that runs past midnight; until the clock is valid the dates are
+  /// ignored. Compared as (month, day) pairs, so 29 February needs no rule: a
+  /// start on 29 Feb begins on 1 Mar in a year without one, and an end on
+  /// 29 Feb stops after 28 Feb in every year. With one date or none set the
+  /// marker does nothing.
+  /// A writer sets start_day and end_day to the coming occurrence (the one
+  /// under way, if today is inside it), end_day above start_day and at most
+  /// 366 days after it: firmware before the gate skips the field and runs
+  /// those dates once, so the first year is right. false is never encoded:
+  /// a schedule without a yearly window keeps its bytes and its sched_crc.
+  /// CONFIG.CSV row `yearly`.
+  var yearly: Bool = false
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -1659,6 +1682,9 @@ struct ScheduleConfigPacket: @unchecked Sendable {
   ///              (fw 358): slot-by-slot read-back for schedules too large for
   ///              the resting blob to survive the radios (one Bluetooth read
   ///              carries 182 B; both radios cast the blob length to a byte)
+  ///   4        = echo the schedule's and time blocks' names (sched_names
+  ///              below; fw gate SCHED_NAMES_MIN_FW_BUILD). Firmware before
+  ///              the gate answers with a plain status echo.
   var bleQuery: UInt32 = 0
 
   /// Collar -> webapp echo. Pushed after a tunnel frame that produced a
@@ -1694,6 +1720,10 @@ struct ScheduleConfigPacket: @unchecked Sendable {
   ///   3 = knows zone_std_qh / zone_dst (fw gate: SCHEDULE_ZONE_MIN_FW_BUILD,
   ///       set at merge). A collar whose schedule has a zone refuses a
   ///       schedule write from a version below 3.
+  ///   4 = knows TimeWindow.yearly (fw gate: SCHED_YEARLY_MIN_FW_BUILD, set
+  ///       at merge). A collar whose schedule has a window that repeats every
+  ///       year (yearly with both dates set) refuses a schedule write from a
+  ///       version below 4: it would write the dates back as one year only.
   var writerVersion: UInt32 = 0
 
   /// Schedule zone (2026-11-23, contracts schedule_zone, collarID_thread
@@ -1743,6 +1773,40 @@ struct ScheduleConfigPacket: @unchecked Sendable {
   var schedPartLen: UInt32 = 0
 
   var schedPartCrc: UInt32 = 0
+
+  /// Names (2026-11-28, collarID_thread docs/DESIGN_schedule_names_yearly.md;
+  /// fw gate SCHED_NAMES_MIN_FW_BUILD, set at merge). A schedule has a name
+  /// ("Yellowstone Starter") and each time block may have one ("Dawn
+  /// chorus"). The collar never acts on them: it keeps them, in CONFIG.CSV,
+  /// so a phone with no signal can show them. They are no part of the
+  /// schedule: they never change sched_crc, never travel by LoRaWAN or the
+  /// direct radio, and add nothing to a downlink.
+  ///
+  /// sched_names is the names record (contracts schedule_names, reference.py
+  /// names_encode / names_decode), at most 131 B:
+  ///   [0]     1, the record's format
+  ///   [1..4]  the fingerprint of the schedule the names are for, little
+  ///           endian (CfgEchoPacket.sched_fp)
+  ///   then six names, the schedule's and blocks 1..5 in the collar's slot
+  ///   order, each one length byte and that many bytes of UTF-8: the
+  ///   schedule's at most 30 B, a block's at most 18 B, 0 = no name.
+  /// No character below U+0020, no U+007F and no comma (the settings file
+  /// cannot hold them); no space at either end.
+  ///
+  /// To write: after the schedule is on the collar, ONE schedule-arm frame
+  /// with sched_names and ble_query = 1 (so firmware before the gate takes it
+  /// as a status query and changes nothing; its echo has no names_status,
+  /// which is how a writer learns the collar keeps no names). The record's
+  /// fingerprint is 0 ("the schedule you hold now") or the sched_fp the
+  /// collar last echoed; any other value is refused. All six names empty
+  /// clears the names. The echo carries names_status and sched_fp.
+  /// To read: a frame with ble_query = 4; the echo carries names_status,
+  /// sched_fp and, when names are held, the record in CfgEchoPacket
+  /// .sched_names. A reader shows names only when names_status is 1 (the
+  /// record's fingerprint is the fingerprint of the schedule held now).
+  /// The field holds 176 B so that any frame that fits one 182 B write
+  /// decodes; a record over 131 B is refused (names_status 4), not cut.
+  var schedNames: Data = Data()
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1938,6 +2002,54 @@ struct CfgEchoPacket: @unchecked Sendable {
   var schedPartNext: UInt32 {
     get {return _storage._schedPartNext}
     set {_uniqueStorage()._schedPartNext = newValue}
+  }
+
+  ///
+  /// Names (ScheduleConfigPacket.sched_names, 2026-11-28): the answer to a
+  /// names write and to ble_query = 4. Absent (0) on every other echo and on
+  /// firmware that predates names, which is how a client tells the collar
+  /// keeps none.
+  ///   1  names are held and they are for the schedule the collar holds now:
+  ///      sched_names is the record. Show them.
+  ///   2  no names are held
+  ///   3  the names in this write were saved (or, all six empty, cleared)
+  ///   4  refused, nothing changed: not a names record (the format byte, a
+  ///      length past its limit or past the end, bytes left over, over
+  ///      131 B), or a name holds a byte that is not allowed
+  ///   5  refused, nothing changed: the record's fingerprint is neither 0
+  ///      nor the schedule's (sched_fp)
+  ///   6  names are held, for another schedule than the one the collar holds
+  ///      now (a schedule came later without names): sched_names is the
+  ///      record, with its own fingerprint. Do not show them.
+  ///   7  as 3, but there is no card in the collar: the names are kept only
+  ///      until it restarts
+  /// sched_fp, on every echo that carries a names_status: the fingerprint
+  /// of the schedule the collar holds now. It covers the time blocks and
+  /// the schedule zone and nothing else (not engaged, not the mortality
+  /// settings, the fences or the battery levels that sched_crc also covers,
+  /// so engaging a collar or a fired release does not unmatch its names):
+  /// CRC-32 (IEEE, as zlib) over, for each block the collar keeps, the
+  /// length of its ScheduleConfig bytes as two bytes little endian and those
+  /// bytes as the collar saves them, then zone_std_qh and zone_dst as one
+  /// byte each. Only the collar computes it; a client reads it here and
+  /// never needs to. contracts/reference.py sched_fingerprint and the
+  /// schedule_fingerprint vectors have worked examples.
+  /// A names echo carries neither beacon_key nor mag_cal (as the report
+  /// echoes): with the largest record it is at most 180 B of the 182 B read.
+  var namesStatus: UInt32 {
+    get {return _storage._namesStatus}
+    set {_uniqueStorage()._namesStatus = newValue}
+  }
+
+  var schedFp: UInt32 {
+    get {return _storage._schedFp}
+    set {_uniqueStorage()._schedFp = newValue}
+  }
+
+  /// the names record, max 131 B
+  var schedNames: Data {
+    get {return _storage._schedNames}
+    set {_uniqueStorage()._schedNames = newValue}
   }
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -2609,6 +2721,7 @@ extension TimeWindow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
     3: .standard(proto: "day_mask"),
     4: .standard(proto: "start_day"),
     5: .standard(proto: "end_day"),
+    6: .same(proto: "yearly"),
   ]
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -2622,6 +2735,7 @@ extension TimeWindow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
       case 3: try { try decoder.decodeSingularUInt32Field(value: &self.dayMask) }()
       case 4: try { try decoder.decodeSingularUInt32Field(value: &self.startDay) }()
       case 5: try { try decoder.decodeSingularUInt32Field(value: &self.endDay) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self.yearly) }()
       default: break
       }
     }
@@ -2643,6 +2757,9 @@ extension TimeWindow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
     if self.endDay != 0 {
       try visitor.visitSingularUInt32Field(value: self.endDay, fieldNumber: 5)
     }
+    if self.yearly != false {
+      try visitor.visitSingularBoolField(value: self.yearly, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2652,6 +2769,7 @@ extension TimeWindow: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
     if lhs.dayMask != rhs.dayMask {return false}
     if lhs.startDay != rhs.startDay {return false}
     if lhs.endDay != rhs.endDay {return false}
+    if lhs.yearly != rhs.yearly {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3628,6 +3746,7 @@ extension ScheduleConfigPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     12: .standard(proto: "sched_part_total"),
     13: .standard(proto: "sched_part_len"),
     14: .standard(proto: "sched_part_crc"),
+    15: .standard(proto: "sched_names"),
   ]
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -3650,6 +3769,7 @@ extension ScheduleConfigPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
       case 12: try { try decoder.decodeSingularUInt32Field(value: &self.schedPartTotal) }()
       case 13: try { try decoder.decodeSingularUInt32Field(value: &self.schedPartLen) }()
       case 14: try { try decoder.decodeSingularUInt32Field(value: &self.schedPartCrc) }()
+      case 15: try { try decoder.decodeSingularBytesField(value: &self.schedNames) }()
       default: break
       }
     }
@@ -3702,6 +3822,9 @@ extension ScheduleConfigPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if self.schedPartCrc != 0 {
       try visitor.visitSingularUInt32Field(value: self.schedPartCrc, fieldNumber: 14)
     }
+    if !self.schedNames.isEmpty {
+      try visitor.visitSingularBytesField(value: self.schedNames, fieldNumber: 15)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3720,6 +3843,7 @@ extension ScheduleConfigPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
     if lhs.schedPartTotal != rhs.schedPartTotal {return false}
     if lhs.schedPartLen != rhs.schedPartLen {return false}
     if lhs.schedPartCrc != rhs.schedPartCrc {return false}
+    if lhs.schedNames != rhs.schedNames {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3747,6 +3871,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     17: .standard(proto: "cmd_result"),
     18: .standard(proto: "sched_part_status"),
     19: .standard(proto: "sched_part_next"),
+    20: .standard(proto: "names_status"),
+    21: .standard(proto: "sched_fp"),
+    22: .standard(proto: "sched_names"),
   ]
 
   fileprivate class _StorageClass {
@@ -3769,6 +3896,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     var _cmdResult: UInt32 = 0
     var _schedPartStatus: UInt32 = 0
     var _schedPartNext: UInt32 = 0
+    var _namesStatus: UInt32 = 0
+    var _schedFp: UInt32 = 0
+    var _schedNames: Data = Data()
 
     #if swift(>=5.10)
       // This property is used as the initial default value for new instances of the type.
@@ -3802,6 +3932,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       _cmdResult = source._cmdResult
       _schedPartStatus = source._schedPartStatus
       _schedPartNext = source._schedPartNext
+      _namesStatus = source._namesStatus
+      _schedFp = source._schedFp
+      _schedNames = source._schedNames
     }
   }
 
@@ -3839,6 +3972,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         case 17: try { try decoder.decodeSingularUInt32Field(value: &_storage._cmdResult) }()
         case 18: try { try decoder.decodeSingularUInt32Field(value: &_storage._schedPartStatus) }()
         case 19: try { try decoder.decodeSingularUInt32Field(value: &_storage._schedPartNext) }()
+        case 20: try { try decoder.decodeSingularUInt32Field(value: &_storage._namesStatus) }()
+        case 21: try { try decoder.decodeSingularFixed32Field(value: &_storage._schedFp) }()
+        case 22: try { try decoder.decodeSingularBytesField(value: &_storage._schedNames) }()
         default: break
         }
       }
@@ -3908,6 +4044,15 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       if _storage._schedPartNext != 0 {
         try visitor.visitSingularUInt32Field(value: _storage._schedPartNext, fieldNumber: 19)
       }
+      if _storage._namesStatus != 0 {
+        try visitor.visitSingularUInt32Field(value: _storage._namesStatus, fieldNumber: 20)
+      }
+      if _storage._schedFp != 0 {
+        try visitor.visitSingularFixed32Field(value: _storage._schedFp, fieldNumber: 21)
+      }
+      if !_storage._schedNames.isEmpty {
+        try visitor.visitSingularBytesField(value: _storage._schedNames, fieldNumber: 22)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3936,6 +4081,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         if _storage._cmdResult != rhs_storage._cmdResult {return false}
         if _storage._schedPartStatus != rhs_storage._schedPartStatus {return false}
         if _storage._schedPartNext != rhs_storage._schedPartNext {return false}
+        if _storage._namesStatus != rhs_storage._namesStatus {return false}
+        if _storage._schedFp != rhs_storage._schedFp {return false}
+        if _storage._schedNames != rhs_storage._schedNames {return false}
         return true
       }
       if !storagesAreEqual {return false}

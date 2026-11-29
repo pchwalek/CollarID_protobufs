@@ -271,7 +271,8 @@ class GeneratedC(unittest.TestCase):
         # nanopb's bounds, each with the fields above at their largest.
         # old: LO_RA_CONFIG_SIZE 35, RADIO_CONFIG_PACKET_SIZE 185 (to 2026-11-17;
         # LoRaConfig.frequency_khz = 10 adds 6 B, test_direct_regions_contract.py)
-        for macro, size in (("SCHEDULE_CONFIG_SIZE", 186), ("LO_RA_CONFIG_SIZE", 41),
+        # old: SCHEDULE_CONFIG_SIZE 186 (before TimeWindow.yearly, 2 B, 2026-11-28)
+        for macro, size in (("SCHEDULE_CONFIG_SIZE", 188), ("LO_RA_CONFIG_SIZE", 41),
                             ("RADIO_CONFIG_PACKET_SIZE", 191), ("BEACON_KEY_REPORT_SIZE", 38)):
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
 
