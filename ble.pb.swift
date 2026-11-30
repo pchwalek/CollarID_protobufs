@@ -2052,6 +2052,36 @@ struct CfgEchoPacket: @unchecked Sendable {
     set {_uniqueStorage()._schedNames = newValue}
   }
 
+  ///
+  /// CMD_CLEAR_RECORDINGS (downlink.proto, 32; 2026-11-29): what became of
+  /// the last one asked since the collar started. On the echo of the frame
+  /// that carried the command and, from then until the collar restarts, on
+  /// every echo that carries no fence_report, slot_report or names answer,
+  /// so a client reads the end of a long erase with ble_query = 1.
+  ///   0  (absent) none asked since the start, or firmware that predates
+  ///      the command (fw gate CLEAR_RECORDINGS_MIN_FW_BUILD)
+  ///   1  the recordings are erased; every setting and key is as it was
+  ///   2  something would not go (the collar's log names it); what
+  ///      rec_clear_removed counts did
+  ///   3  no card to erase; the last position the collar itself held is
+  ///      forgotten all the same
+  ///   4  still erasing: ask again with ble_query = 1 (rec_clear_removed is
+  ///      the count so far)
+  ///   5  not started, nothing on the card erased: a recording was open
+  ///      (never the case in a Bluetooth session)
+  /// rec_clear_removed: files and folders removed. At most 10 B on the wire
+  /// for the two; a status echo stays inside the 182 B read. (Not named
+  /// clear_...: the Swift generator renames such a field.)
+  var recClearStatus: UInt32 {
+    get {return _storage._recClearStatus}
+    set {_uniqueStorage()._recClearStatus = newValue}
+  }
+
+  var recClearRemoved: UInt32 {
+    get {return _storage._recClearRemoved}
+    set {_uniqueStorage()._recClearRemoved = newValue}
+  }
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -3874,6 +3904,8 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     20: .standard(proto: "names_status"),
     21: .standard(proto: "sched_fp"),
     22: .standard(proto: "sched_names"),
+    23: .standard(proto: "rec_clear_status"),
+    24: .standard(proto: "rec_clear_removed"),
   ]
 
   fileprivate class _StorageClass {
@@ -3899,6 +3931,8 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     var _namesStatus: UInt32 = 0
     var _schedFp: UInt32 = 0
     var _schedNames: Data = Data()
+    var _recClearStatus: UInt32 = 0
+    var _recClearRemoved: UInt32 = 0
 
     #if swift(>=5.10)
       // This property is used as the initial default value for new instances of the type.
@@ -3935,6 +3969,8 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       _namesStatus = source._namesStatus
       _schedFp = source._schedFp
       _schedNames = source._schedNames
+      _recClearStatus = source._recClearStatus
+      _recClearRemoved = source._recClearRemoved
     }
   }
 
@@ -3975,6 +4011,8 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         case 20: try { try decoder.decodeSingularUInt32Field(value: &_storage._namesStatus) }()
         case 21: try { try decoder.decodeSingularFixed32Field(value: &_storage._schedFp) }()
         case 22: try { try decoder.decodeSingularBytesField(value: &_storage._schedNames) }()
+        case 23: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearStatus) }()
+        case 24: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearRemoved) }()
         default: break
         }
       }
@@ -4053,6 +4091,12 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       if !_storage._schedNames.isEmpty {
         try visitor.visitSingularBytesField(value: _storage._schedNames, fieldNumber: 22)
       }
+      if _storage._recClearStatus != 0 {
+        try visitor.visitSingularUInt32Field(value: _storage._recClearStatus, fieldNumber: 23)
+      }
+      if _storage._recClearRemoved != 0 {
+        try visitor.visitSingularUInt32Field(value: _storage._recClearRemoved, fieldNumber: 24)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4084,6 +4128,8 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         if _storage._namesStatus != rhs_storage._namesStatus {return false}
         if _storage._schedFp != rhs_storage._schedFp {return false}
         if _storage._schedNames != rhs_storage._schedNames {return false}
+        if _storage._recClearStatus != rhs_storage._recClearStatus {return false}
+        if _storage._recClearRemoved != rhs_storage._recClearRemoved {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -248,6 +248,42 @@ enum CommandType {
   // this carrier). Firmware that predates it does nothing and its echo's
   // cmd_result stays 0: only a 1 means a drain is running.
   CMD_STORAGE_DRAIN       = 31;
+  // Clear recordings (2026-11-29, collarID_thread Core/Inc/clear_recordings.h;
+  // Patrick: "can we add an ability to just delete audio, accelerometery,
+  // and any metadata?"). For a collar that is being shipped or deployed
+  // again: what it has recorded is erased and every setting and key stays
+  // as it is. The collar does not restart and does not rejoin.
+  // Erased: the sound, movement and magnetometer recordings with their
+  // sound logs and time sidecars (/audio, /accelerometer, /magnetometer,
+  // their _recovery folders, recordings in the root, the dated folders of
+  // older firmware), the log with its GPS and sensor rows (/METADATA.CSV),
+  // the GPS history and its LoRaWAN map, the two rings of sent messages
+  // (the collar's own message numbers start again at 0, as on a new card;
+  // LoRaWAN frame counters are not touched), the index of what is on the
+  // card, another collar's rings, history and last position left on the
+  // card, and the last position this collar holds, on the card and in the
+  // collar itself, so that it does not report the old place.
+  // Kept, byte for byte: CONFIG.CSV and the copy of the configuration in
+  // the collar (the schedule and its names, the radio settings, the
+  // low-battery levels, engaged or not), the radio keys and their counters,
+  // the LoRaWAN keys, session and frame counters, the zones (GEOFENCE.BIN),
+  // the add-on pairing (ADDONS.BIN), the magnetometer calibrations
+  // (MAGCAL.CSV) and each calibration's own capture (<time>_cal.wav), the
+  // clock calibration, and every file the collar does not know.
+  // Accepted ONLY over the BLE config tunnel, like CMD_FACTORY_RESET:
+  // physical possession is the authority. A Bluetooth session runs before
+  // the collar records anything, engaged or not, so no recording is open.
+  // Over LoRaWAN it is logged and not run; over the direct radio the ACK
+  // says 7 (refused on this carrier). The outcome comes back in
+  // CfgEchoPacket.rec_clear_status and rec_clear_removed (ble.proto): on
+  // the frame's own echo when the erasing ended within 45 s, else that echo
+  // says 4 (still erasing) and the client asks again with ble_query = 1
+  // about every 2 s. Asked again while erasing, the collar only waits for
+  // the erasing that is running. Firmware that predates it logs an unknown
+  // command and its echo carries no rec_clear_status: only a 1 means the
+  // recordings are gone. Fw gate: CLEAR_RECORDINGS_MIN_FW_BUILD = 673
+  // (the build it is on its branch; checked again at merge).
+  CMD_CLEAR_RECORDINGS    = 32;
 }
 
 // ---- Geofence ----

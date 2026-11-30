@@ -683,6 +683,27 @@ typedef struct cfg_echo_packet {
     uint32_t names_status;
     uint32_t sched_fp;
     cfg_echo_packet_sched_names_t sched_names; /* the names record, max 131 B */
+    /* CMD_CLEAR_RECORDINGS (downlink.proto, 32; 2026-11-29): what became of
+ the last one asked since the collar started. On the echo of the frame
+ that carried the command and, from then until the collar restarts, on
+ every echo that carries no fence_report, slot_report or names answer,
+ so a client reads the end of a long erase with ble_query = 1.
+   0  (absent) none asked since the start, or firmware that predates
+      the command (fw gate CLEAR_RECORDINGS_MIN_FW_BUILD)
+   1  the recordings are erased; every setting and key is as it was
+   2  something would not go (the collar's log names it); what
+      rec_clear_removed counts did
+   3  no card to erase; the last position the collar itself held is
+      forgotten all the same
+   4  still erasing: ask again with ble_query = 1 (rec_clear_removed is
+      the count so far)
+   5  not started, nothing on the card erased: a recording was open
+      (never the case in a Bluetooth session)
+ rec_clear_removed: files and folders removed. At most 10 B on the wire
+ for the two; a status echo stays inside the 182 B read. (Not named
+ clear_...: the Swift generator renames such a field.) */
+    uint32_t rec_clear_status;
+    uint32_t rec_clear_removed;
 } cfg_echo_packet_t;
 
 typedef PB_BYTES_ARRAY_T(96) schedule_config_packet_cfg_downlink_t;
@@ -1135,7 +1156,7 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_DEFAULT         {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_DEFAULT             {false, TIME_WINDOW_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, GPS_CONFIG_INIT_DEFAULT, false, MICROPHONE_CONFIG_INIT_DEFAULT, false, ACCELEROMETER_CONFIG_INIT_DEFAULT, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_DEFAULT, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_DEFAULT      {0, 0, {SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_DEFAULT, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}}
+#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}, 0, 0}
 #define MAG_CAL_REPORT_INIT_DEFAULT              {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_DEFAULT           {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_DEFAULT       {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1160,7 +1181,7 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_ZERO            {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_ZERO                {false, TIME_WINDOW_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, GPS_CONFIG_INIT_ZERO, false, MICROPHONE_CONFIG_INIT_ZERO, false, ACCELEROMETER_CONFIG_INIT_ZERO, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_ZERO, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_ZERO         {0, 0, {SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_ZERO, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}}
+#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}, 0, 0}
 #define MAG_CAL_REPORT_INIT_ZERO                 {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_ZERO              {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_ZERO          {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1293,6 +1314,8 @@ extern "C" {
 #define CFG_ECHO_PACKET_NAMES_STATUS_TAG         20
 #define CFG_ECHO_PACKET_SCHED_FP_TAG             21
 #define CFG_ECHO_PACKET_SCHED_NAMES_TAG          22
+#define CFG_ECHO_PACKET_REC_CLEAR_STATUS_TAG     23
+#define CFG_ECHO_PACKET_REC_CLEAR_REMOVED_TAG    24
 #define SCHEDULE_CONFIG_PACKET_ENGAGED_TAG       1
 #define SCHEDULE_CONFIG_PACKET_SCHEDULES_TAG     2
 #define SCHEDULE_CONFIG_PACKET_SPECIAL_MODE_TAG  3
@@ -1547,7 +1570,9 @@ X(a, STATIC,   SINGULAR, UINT32,   sched_part_status,  18) \
 X(a, STATIC,   SINGULAR, UINT32,   sched_part_next,  19) \
 X(a, STATIC,   SINGULAR, UINT32,   names_status,     20) \
 X(a, STATIC,   SINGULAR, FIXED32,  sched_fp,         21) \
-X(a, STATIC,   SINGULAR, BYTES,    sched_names,      22)
+X(a, STATIC,   SINGULAR, BYTES,    sched_names,      22) \
+X(a, STATIC,   SINGULAR, UINT32,   rec_clear_status,  23) \
+X(a, STATIC,   SINGULAR, UINT32,   rec_clear_removed,  24)
 #define CFG_ECHO_PACKET_CALLBACK NULL
 #define CFG_ECHO_PACKET_DEFAULT NULL
 #define cfg_echo_packet_t_beacon_key_MSGTYPE beacon_key_report_t
@@ -1719,7 +1744,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define BATTERY_PROTECTION_REPORT_SIZE           16
 #define BEACON_KEY_REPORT_SIZE                   38
 #define BOARD_IDENTITY_SIZE                      4
-#define CFG_ECHO_PACKET_SIZE                     537
+#define CFG_ECHO_PACKET_SIZE                     551
 #define GPS_CONFIG_SIZE                          44
 #define LOST_MODE_CONFIG_SIZE                    23
 #define LO_RA_CONFIG_SIZE                        41
@@ -1733,7 +1758,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define RADIO_CONFIG_PACKET_SIZE                 191
 #define RADIO_OTAA_SIZE                          56
 #define SAMPLING_CONFIG_SIZE                     8
-#define SCHEDULE_CONFIG_PACKET_SIZE              1959
+#define SCHEDULE_CONFIG_PACKET_SIZE              1973
 #define SCHEDULE_CONFIG_SIZE                     188
 #define SIMPLE_SENSOR_READING_SIZE               51
 #define SYSTEM_STATE_PACKET_SIZE                 240

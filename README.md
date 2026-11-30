@@ -225,6 +225,46 @@ block's name is 18 B and not 20). nanopb bounds that moved: `TIME_WINDOW_SIZE`
 `SCHED_YEARLY_MIN_FW_BUILD`, `SCHED_NAMES_MIN_FW_BUILD`: firmware main build
 TBD, set at merge.
 
+## Clear recordings (`CMD_CLEAR_RECORDINGS`, `CfgEchoPacket.rec_clear_status`)
+
+`CMD_CLEAR_RECORDINGS` (32, added 2026-11-29) erases what a collar has
+recorded and leaves every setting and key as it is: for a collar that is
+being shipped, or deployed again. It travels only through the BLE config
+tunnel, like `CMD_FACTORY_RESET`; over LoRaWAN the collar logs it and does
+not run it, and over the direct radio its ACK says 7 (refused on this
+carrier). The collar does not restart.
+
+| | |
+|---|---|
+| Erased | sound, movement and magnetometer recordings with their sound logs and time sidecars; the log with its GPS and sensor rows; the GPS history; the rings of sent messages (the collar's own message numbers start again at 0, as on a new card); the index of what is on the card; the last position, on the card and in the collar |
+| Kept | `CONFIG.CSV` and the configuration in the collar (schedule and names, radio settings, low-battery levels, engaged or not); the radio keys and their counters; the LoRaWAN keys, session and frame counters; the zones; the add-on pairing; the magnetometer calibrations and each one's capture; the clock calibration; any file the collar does not know |
+
+A client writes one tunnel frame (`ScheduleConfigPacket.cfg_downlink` = a
+`DownlinkPacket` with `command = 32`: the bytes `10 20`, or `08 <epoch as a
+varint> 10 20` with the epoch a tunnel frame usually carries) and reads the
+answer from the echo:
+
+| `CfgEchoPacket` | |
+|---|---|
+| `rec_clear_status = 23` | 0 none asked, or firmware before the gate; 1 erased; 2 something would not go (the collar's log names it); 3 no card (the position the collar held is forgotten all the same); 4 still erasing, ask again with `ble_query = 1`; 5 not started, nothing on the card erased: a recording was open (never the case in a Bluetooth session) |
+| `rec_clear_removed = 24` | files and folders removed (the count so far while 4) |
+
+The collar answers on the frame's own echo when the erasing ended within
+45 s; a card with many recordings takes longer, and then that echo says 4 and
+the client polls with `ble_query = 1` about every 2 s until it reads 1, 2 or
+5. A client that leaves while the collar is still erasing does no harm: the
+collar finishes before it sleeps or starts recording. Both fields ride every status echo from then until the collar restarts
+(never an echo with a `fence_report`, a `slot_report` or a names answer).
+Firmware gate: `CLEAR_RECORDINGS_MIN_FW_BUILD` = 673, the build the command
+is on its branch; checked again at merge. Older firmware logs an unknown
+command and its echo has no `rec_clear_status`: only a 1 means the recordings are
+gone. `downlink.proto` and `ble.proto` hold the semantics;
+`reference/test_clear_recordings_contract.py` pins the numbers, the generated
+files and the size of the echo (10 B more at most; a status echo stays inside
+one 182 B read). nanopb bounds that moved: `CFG_ECHO_PACKET_SIZE` 551,
+`SCHEDULE_CONFIG_PACKET_SIZE` 1973. Firmware: collarID_thread
+`Core/Inc/clear_recordings.h`.
+
 ## Magnetometer calibration (`CMD_MAG_CALIBRATE`, `CfgEchoPacket.mag_cal`)
 
 `CMD_MAG_CALIBRATE` (20) and `CMD_MAG_CALIBRATE_ABORT` (21) travel only

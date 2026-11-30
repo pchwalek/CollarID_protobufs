@@ -675,6 +675,28 @@ message CfgEchoPacket {
   uint32  names_status = 20;
   fixed32 sched_fp     = 21;
   bytes   sched_names  = 22;   // the names record, max 131 B
+  //
+  // CMD_CLEAR_RECORDINGS (downlink.proto, 32; 2026-11-29): what became of
+  // the last one asked since the collar started. On the echo of the frame
+  // that carried the command and, from then until the collar restarts, on
+  // every echo that carries no fence_report, slot_report or names answer,
+  // so a client reads the end of a long erase with ble_query = 1.
+  //   0  (absent) none asked since the start, or firmware that predates
+  //      the command (fw gate CLEAR_RECORDINGS_MIN_FW_BUILD)
+  //   1  the recordings are erased; every setting and key is as it was
+  //   2  something would not go (the collar's log names it); what
+  //      rec_clear_removed counts did
+  //   3  no card to erase; the last position the collar itself held is
+  //      forgotten all the same
+  //   4  still erasing: ask again with ble_query = 1 (rec_clear_removed is
+  //      the count so far)
+  //   5  not started, nothing on the card erased: a recording was open
+  //      (never the case in a Bluetooth session)
+  // rec_clear_removed: files and folders removed. At most 10 B on the wire
+  // for the two; a status echo stays inside the 182 B read. (Not named
+  // clear_...: the Swift generator renames such a field.)
+  uint32  rec_clear_status  = 23;
+  uint32  rec_clear_removed = 24;
 }
 
 // ---- Magnetometer calibration report (CfgEchoPacket.mag_cal) ----
