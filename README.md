@@ -265,6 +265,27 @@ one 182 B read). nanopb bounds that moved: `CFG_ECHO_PACKET_SIZE` 551,
 `SCHEDULE_CONFIG_PACKET_SIZE` 1973. Firmware: collarID_thread
 `Core/Inc/clear_recordings.h`.
 
+## Bench windows (`CMD_BENCH_WINDOWS`, `DownlinkPacket.bench_windows`)
+
+For the commissioning bench (2026-12-07): the collar opens its own Bluetooth
+session, the one a magnet swipe opens (settings tunnel and files), so the
+station can collect it without anyone swiping it. `CMD_BENCH_WINDOWS` (33)
+with `bench_windows` (field 20, `BenchWindows`): the first window `first_s`
+after the command (at most 48 h; 0 clears them), the next `every_s` after each
+window nobody came to (0 = 600, held to 60..3600), until `for_s` after the
+first (0 = 86400, at most 48 h). While they are due the collar's session waits
+15 minutes for a connection and 2 minutes after a disconnect. Tunnel only,
+like `CMD_FACTORY_RESET`; the collar's clock must be set. The collar keeps
+them in memory a restart keeps and a power loss does not, and clears them on
+`CMD_DISENGAGE`, `CMD_FACTORY_RESET` and when they run out. The echo's
+`cmd_result` is 1 (set or cleared) or 12 (not set: no clock, or the first
+window too far off); firmware before it answers 0. A frame is 15 B
+(`10 21 a2 01 0a 08 ce 09 10 d8 04 18 80 a3 05` for 1230 s, 600 s, 24 h).
+`reference/test_bench_windows_contract.py` pins the numbers and the bytes.
+nanopb bound that moved: `DOWNLINK_PACKET_SIZE` 1053 (was 1032). Firmware:
+collarID_thread `Core/Inc/bench_windows.h`; the station:
+`scripts/fleet_flash/commissioning.py` `bench_downlink`.
+
 ## Magnetometer calibration (`CMD_MAG_CALIBRATE`, `CfgEchoPacket.mag_cal`)
 
 `CMD_MAG_CALIBRATE` (20) and `CMD_MAG_CALIBRATE_ABORT` (21) travel only

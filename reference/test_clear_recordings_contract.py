@@ -28,7 +28,7 @@ STATUS = {"none": 0, "erased": 1, "error": 2, "no_card": 3, "running": 4, "busy"
 # The commands a collar runs over the Bluetooth tunnel only.
 TUNNEL_ONLY = {"CMD_FACTORY_RESET": 18, "CMD_BEACON_KEY_SET": 19, "CMD_MAG_CALIBRATE": 20,
                "CMD_MAG_CALIBRATE_ABORT": 21, "CMD_BEACON_KEY_CLEAR": 22,
-               "CMD_STORAGE_DRAIN": 31, "CMD_CLEAR_RECORDINGS": 32}
+               "CMD_STORAGE_DRAIN": 31, "CMD_CLEAR_RECORDINGS": 32, "CMD_BENCH_WINDOWS": 33}
 
 
 class ProtoContract(unittest.TestCase):
@@ -36,7 +36,9 @@ class ProtoContract(unittest.TestCase):
     def test_command_number(self):
         cmds = enum_values("downlink.proto", "CommandType")
         self.assertEqual(cmds.get(COMMAND[0]), COMMAND[1])
-        self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 32")
+        # old: self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 32")
+        # 2026-12-07: CMD_BENCH_WINDOWS (33) came next, tunnel only too.
+        self.assertEqual(max(cmds.values()), 33, "the next free number was 33 (CMD_BENCH_WINDOWS)")
         used = list(cmds.values())
         self.assertEqual(len(used), len(set(used)), "duplicate command number")
         for name, num in TUNNEL_ONLY.items():
@@ -98,9 +100,11 @@ class GeneratedC(unittest.TestCase):
     def test_downlink_header(self):
         h = read("downlink.pb.h")
         self.assertRegex(h, r"\bCOMMAND_TYPE_CMD_CLEAR_RECORDINGS = 32\b")
-        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_CLEAR_RECORDINGS", h)
+        # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_CLEAR_RECORDINGS", h)
+        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_BENCH_WINDOWS", h)   # 2026-12-07
         # An enum value more: no bound moves.
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1032\b")
+        # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")
 
     def test_ble_header(self):
         h = read("ble.pb.h")

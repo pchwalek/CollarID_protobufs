@@ -284,6 +284,28 @@ enum CommandType {
   // recordings are gone. Fw gate: CLEAR_RECORDINGS_MIN_FW_BUILD = 673
   // (the build it is on its branch; checked again at merge).
   CMD_CLEAR_RECORDINGS    = 32;
+  // Bench windows (2026-12-07, collarID_thread Core/Inc/bench_windows.h;
+  // Patrick: "when I am commissioning, I still need to do magnet swipes and
+  // often the ble windows timeout ... not require me to do a magnet swipe
+  // but do something via software"). For a collar on the commissioning
+  // bench: from first_s seconds after the command, the collar opens its
+  // Bluetooth session by itself (the session a magnet swipe opens, with the
+  // settings tunnel and the files) and again every every_s seconds after
+  // each such session ends with nobody having come, until for_s seconds
+  // after the first. The collar restarts into each one as a swipe makes it
+  // restart, its recordings closed first. While they are due its session
+  // waits 15 minutes for a connection and 2 minutes after a disconnect.
+  // Parameters in bench_windows (BenchWindows below); first_s 0 or the
+  // message absent clears them. The collar holds them in memory that a
+  // restart keeps and a power loss does not, and clears them on
+  // CMD_DISENGAGE, CMD_FACTORY_RESET and when they run out: a collar that
+  // leaves the bench with them set stops after for_s at most (48 h).
+  // Accepted ONLY over the BLE config tunnel, like CMD_FACTORY_RESET; over
+  // LoRaWAN it is logged and not run, over the direct radio the ACK says 7.
+  // The collar's clock must be set (the station sets it first). Firmware
+  // that predates it logs an unknown command. Fw gate:
+  // BENCH_WINDOWS_MIN_FW_BUILD (collarID_thread, set at merge).
+  CMD_BENCH_WINDOWS       = 33;
 }
 
 // ---- Geofence ----
@@ -701,6 +723,17 @@ message StorageDrain {
   uint32 target_pct = 1;
 }
 
+// CMD_BENCH_WINDOWS parameters (2026-12-07). first_s: seconds from the
+// command to the first window, at most 172800 (48 h); 0 = clear. every_s:
+// seconds from the end of a window nobody came to until the next, 0 = 600,
+// held to 60..3600. for_s: seconds the windows keep coming after the first,
+// 0 = 86400, at most 172800. At most 15 B, 17 B with the command.
+message BenchWindows {
+  uint32 first_s = 1;
+  uint32 every_s = 2;
+  uint32 for_s   = 3;
+}
+
 // CMD_LOCATE_NOW parameters. timeout_s is how long the one GPS attempt may
 // run: 0 (or the message absent) = 60 s, any other value held to 10..120.
 message LocateNow {
@@ -877,4 +910,6 @@ message DownlinkPacket {
   optional CardSummaryRequest card_summary = 18;
   /* CMD_STORAGE_DRAIN parameters (2026-11-25); absent = 50 %. */
   optional StorageDrain storage_drain = 19;
+  // CMD_BENCH_WINDOWS (2026-12-07): when the collar opens its own sessions.
+  optional BenchWindows bench_windows = 20;
 }

@@ -247,7 +247,29 @@ typedef enum command_type {
  command and its echo carries no rec_clear_status: only a 1 means the
  recordings are gone. Fw gate: CLEAR_RECORDINGS_MIN_FW_BUILD = 673
  (the build it is on its branch; checked again at merge). */
-    COMMAND_TYPE_CMD_CLEAR_RECORDINGS = 32
+    COMMAND_TYPE_CMD_CLEAR_RECORDINGS = 32,
+    /* Bench windows (2026-12-07, collarID_thread Core/Inc/bench_windows.h;
+ Patrick: "when I am commissioning, I still need to do magnet swipes and
+ often the ble windows timeout ... not require me to do a magnet swipe
+ but do something via software"). For a collar on the commissioning
+ bench: from first_s seconds after the command, the collar opens its
+ Bluetooth session by itself (the session a magnet swipe opens, with the
+ settings tunnel and the files) and again every every_s seconds after
+ each such session ends with nobody having come, until for_s seconds
+ after the first. The collar restarts into each one as a swipe makes it
+ restart, its recordings closed first. While they are due its session
+ waits 15 minutes for a connection and 2 minutes after a disconnect.
+ Parameters in bench_windows (BenchWindows below); first_s 0 or the
+ message absent clears them. The collar holds them in memory that a
+ restart keeps and a power loss does not, and clears them on
+ CMD_DISENGAGE, CMD_FACTORY_RESET and when they run out: a collar that
+ leaves the bench with them set stops after for_s at most (48 h).
+ Accepted ONLY over the BLE config tunnel, like CMD_FACTORY_RESET; over
+ LoRaWAN it is logged and not run, over the direct radio the ACK says 7.
+ The collar's clock must be set (the station sets it first). Firmware
+ that predates it logs an unknown command. Fw gate:
+ BENCH_WINDOWS_MIN_FW_BUILD (collarID_thread, set at merge). */
+    COMMAND_TYPE_CMD_BENCH_WINDOWS = 33
 } command_type_t;
 
 /* ---- Lost-mode beacon key set (CMD_BEACON_KEY_SET / _CLEAR) ----
@@ -723,6 +745,17 @@ typedef struct storage_drain {
     uint32_t target_pct;
 } storage_drain_t;
 
+/* CMD_BENCH_WINDOWS parameters (2026-12-07). first_s: seconds from the
+ command to the first window, at most 172800 (48 h); 0 = clear. every_s:
+ seconds from the end of a window nobody came to until the next, 0 = 600,
+ held to 60..3600. for_s: seconds the windows keep coming after the first,
+ 0 = 86400, at most 172800. At most 15 B, 17 B with the command. */
+typedef struct bench_windows {
+    uint32_t first_s;
+    uint32_t every_s;
+    uint32_t for_s;
+} bench_windows_t;
+
 /* CMD_LOCATE_NOW parameters. timeout_s is how long the one GPS attempt may
  run: 0 (or the message absent) = 60 s, any other value held to 10..120. */
 typedef struct locate_now {
@@ -935,6 +968,9 @@ typedef struct downlink_packet {
     /* CMD_STORAGE_DRAIN parameters (2026-11-25); absent = 50 %. */
     bool has_storage_drain;
     storage_drain_t storage_drain;
+    /* CMD_BENCH_WINDOWS (2026-12-07): when the collar opens its own sessions. */
+    bool has_bench_windows;
+    bench_windows_t bench_windows;
 } downlink_packet_t;
 
 
@@ -944,8 +980,8 @@ extern "C" {
 
 /* Helper constants for enums */
 #define _COMMAND_TYPE_MIN COMMAND_TYPE_CMD_NONE
-#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_CLEAR_RECORDINGS
-#define _COMMAND_TYPE_ARRAYSIZE ((command_type_t)(COMMAND_TYPE_CMD_CLEAR_RECORDINGS+1))
+#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_BENCH_WINDOWS
+#define _COMMAND_TYPE_ARRAYSIZE ((command_type_t)(COMMAND_TYPE_CMD_BENCH_WINDOWS+1))
 
 #define _BEACON_KEY_SLOT_MIN BEACON_KEY_SLOT_BEACON_KEY_SLOT_BEACON
 #define _BEACON_KEY_SLOT_MAX BEACON_KEY_SLOT_BEACON_KEY_SLOT_WAKE
@@ -955,6 +991,7 @@ extern "C" {
 
 
 #define beacon_key_set_t_slot_ENUMTYPE beacon_key_slot_t
+
 
 
 
@@ -999,12 +1036,13 @@ extern "C" {
 #define FIND_MODE_INIT_DEFAULT                   {0, 0}
 #define BLE_WINDOW_INIT_DEFAULT                  {0, {0}, 0, 0, 0, 0, {0}, 0, {0}}
 #define STORAGE_DRAIN_INIT_DEFAULT               {0}
+#define BENCH_WINDOWS_INIT_DEFAULT               {0, 0, 0}
 #define LOCATE_NOW_INIT_DEFAULT                  {0}
 #define CARD_SUMMARY_REQUEST_INIT_DEFAULT        {0, 0}
 #define TRACK_REQUEST_INIT_DEFAULT               {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_DEFAULT              {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_FRAGMENT_INIT_DEFAULT             {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_DEFAULT, false, CONFIG_ACCELEROMETER_INIT_DEFAULT, false, CONFIG_MICROPHONE_INIT_DEFAULT, false, CONFIG_GPS_INIT_DEFAULT, false, CONFIG_MAGNETOMETER_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_RADIO_TIMING_INIT_DEFAULT, false, CONFIG_SYSTEM_INIT_DEFAULT, false, CONFIG_MORTALITY_INIT_DEFAULT, false, CONFIG_GEOFENCE_INIT_DEFAULT, false, RADIO_SETTINGS_INIT_DEFAULT, false, CONFIG_ZONE_INIT_DEFAULT}
-#define DOWNLINK_PACKET_INIT_DEFAULT             {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_DEFAULT, false, GEOFENCE_DATA_INIT_DEFAULT, false, CONFIG_FRAGMENT_INIT_DEFAULT, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_DEFAULT, false, SESSION_PARAMS_INIT_DEFAULT, false, FIND_MODE_INIT_DEFAULT, false, 0, false, BLE_WINDOW_INIT_DEFAULT, false, LOCATE_NOW_INIT_DEFAULT, false, TRACK_REQUEST_INIT_DEFAULT, false, CARD_SUMMARY_REQUEST_INIT_DEFAULT, false, STORAGE_DRAIN_INIT_DEFAULT}
+#define DOWNLINK_PACKET_INIT_DEFAULT             {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_DEFAULT, false, GEOFENCE_DATA_INIT_DEFAULT, false, CONFIG_FRAGMENT_INIT_DEFAULT, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_DEFAULT, false, SESSION_PARAMS_INIT_DEFAULT, false, FIND_MODE_INIT_DEFAULT, false, 0, false, BLE_WINDOW_INIT_DEFAULT, false, LOCATE_NOW_INIT_DEFAULT, false, TRACK_REQUEST_INIT_DEFAULT, false, CARD_SUMMARY_REQUEST_INIT_DEFAULT, false, STORAGE_DRAIN_INIT_DEFAULT, false, BENCH_WINDOWS_INIT_DEFAULT}
 #define GEO_POINT_INIT_ZERO                      {0, 0}
 #define GEOFENCE_DATA_INIT_ZERO                  {0, 0, {GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO}, 0}
 #define HIGH_FIX_PARAMS_INIT_ZERO                {0, 0}
@@ -1024,12 +1062,13 @@ extern "C" {
 #define FIND_MODE_INIT_ZERO                      {0, 0}
 #define BLE_WINDOW_INIT_ZERO                     {0, {0}, 0, 0, 0, 0, {0}, 0, {0}}
 #define STORAGE_DRAIN_INIT_ZERO                  {0}
+#define BENCH_WINDOWS_INIT_ZERO                  {0, 0, 0}
 #define LOCATE_NOW_INIT_ZERO                     {0}
 #define CARD_SUMMARY_REQUEST_INIT_ZERO           {0, 0}
 #define TRACK_REQUEST_INIT_ZERO                  {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_ZERO                 {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_FRAGMENT_INIT_ZERO                {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_ZERO, false, CONFIG_ACCELEROMETER_INIT_ZERO, false, CONFIG_MICROPHONE_INIT_ZERO, false, CONFIG_GPS_INIT_ZERO, false, CONFIG_MAGNETOMETER_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_RADIO_TIMING_INIT_ZERO, false, CONFIG_SYSTEM_INIT_ZERO, false, CONFIG_MORTALITY_INIT_ZERO, false, CONFIG_GEOFENCE_INIT_ZERO, false, RADIO_SETTINGS_INIT_ZERO, false, CONFIG_ZONE_INIT_ZERO}
-#define DOWNLINK_PACKET_INIT_ZERO                {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_ZERO, false, GEOFENCE_DATA_INIT_ZERO, false, CONFIG_FRAGMENT_INIT_ZERO, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_ZERO, false, SESSION_PARAMS_INIT_ZERO, false, FIND_MODE_INIT_ZERO, false, 0, false, BLE_WINDOW_INIT_ZERO, false, LOCATE_NOW_INIT_ZERO, false, TRACK_REQUEST_INIT_ZERO, false, CARD_SUMMARY_REQUEST_INIT_ZERO, false, STORAGE_DRAIN_INIT_ZERO}
+#define DOWNLINK_PACKET_INIT_ZERO                {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_ZERO, false, GEOFENCE_DATA_INIT_ZERO, false, CONFIG_FRAGMENT_INIT_ZERO, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_ZERO, false, SESSION_PARAMS_INIT_ZERO, false, FIND_MODE_INIT_ZERO, false, 0, false, BLE_WINDOW_INIT_ZERO, false, LOCATE_NOW_INIT_ZERO, false, TRACK_REQUEST_INIT_ZERO, false, CARD_SUMMARY_REQUEST_INIT_ZERO, false, STORAGE_DRAIN_INIT_ZERO, false, BENCH_WINDOWS_INIT_ZERO}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define GEO_POINT_LATITUDE_E7_TAG                1
@@ -1121,6 +1160,9 @@ extern "C" {
 #define BLE_WINDOW_IMAGE_BUILD_TAG               8
 #define BLE_WINDOW_IMAGE_SIG_TAG                 9
 #define STORAGE_DRAIN_TARGET_PCT_TAG             1
+#define BENCH_WINDOWS_FIRST_S_TAG                1
+#define BENCH_WINDOWS_EVERY_S_TAG                2
+#define BENCH_WINDOWS_FOR_S_TAG                  3
 #define LOCATE_NOW_TIMEOUT_S_TAG                 1
 #define CARD_SUMMARY_REQUEST_FROM_EPOCH_TAG      1
 #define CARD_SUMMARY_REQUEST_DAYS_TAG            2
@@ -1178,6 +1220,7 @@ extern "C" {
 #define DOWNLINK_PACKET_TRACK_TAG                17
 #define DOWNLINK_PACKET_CARD_SUMMARY_TAG         18
 #define DOWNLINK_PACKET_STORAGE_DRAIN_TAG        19
+#define DOWNLINK_PACKET_BENCH_WINDOWS_TAG        20
 
 /* Struct field encoding specification for nanopb */
 #define GEO_POINT_FIELDLIST(X, a) \
@@ -1347,6 +1390,13 @@ X(a, STATIC,   SINGULAR, UINT32,   target_pct,        1)
 #define STORAGE_DRAIN_CALLBACK NULL
 #define STORAGE_DRAIN_DEFAULT NULL
 
+#define BENCH_WINDOWS_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UINT32,   first_s,           1) \
+X(a, STATIC,   SINGULAR, UINT32,   every_s,           2) \
+X(a, STATIC,   SINGULAR, UINT32,   for_s,             3)
+#define BENCH_WINDOWS_CALLBACK NULL
+#define BENCH_WINDOWS_DEFAULT NULL
+
 #define LOCATE_NOW_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   timeout_s,         1)
 #define LOCATE_NOW_CALLBACK NULL
@@ -1438,7 +1488,8 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  ble_window,       15) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  locate,           16) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  track,            17) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  card_summary,     18) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  storage_drain,    19)
+X(a, STATIC,   OPTIONAL, MESSAGE,  storage_drain,    19) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  bench_windows,    20)
 #define DOWNLINK_PACKET_CALLBACK NULL
 #define DOWNLINK_PACKET_DEFAULT NULL
 #define downlink_packet_t_high_fix_params_MSGTYPE high_fix_params_t
@@ -1452,6 +1503,7 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  storage_drain,    19)
 #define downlink_packet_t_track_MSGTYPE track_request_t
 #define downlink_packet_t_card_summary_MSGTYPE card_summary_request_t
 #define downlink_packet_t_storage_drain_MSGTYPE storage_drain_t
+#define downlink_packet_t_bench_windows_MSGTYPE bench_windows_t
 
 extern const pb_msgdesc_t geo_point_t_msg;
 extern const pb_msgdesc_t geofence_data_t_msg;
@@ -1472,6 +1524,7 @@ extern const pb_msgdesc_t session_params_t_msg;
 extern const pb_msgdesc_t find_mode_t_msg;
 extern const pb_msgdesc_t ble_window_t_msg;
 extern const pb_msgdesc_t storage_drain_t_msg;
+extern const pb_msgdesc_t bench_windows_t_msg;
 extern const pb_msgdesc_t locate_now_t_msg;
 extern const pb_msgdesc_t card_summary_request_t_msg;
 extern const pb_msgdesc_t track_request_t_msg;
@@ -1499,6 +1552,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define FIND_MODE_FIELDS &find_mode_t_msg
 #define BLE_WINDOW_FIELDS &ble_window_t_msg
 #define STORAGE_DRAIN_FIELDS &storage_drain_t_msg
+#define BENCH_WINDOWS_FIELDS &bench_windows_t_msg
 #define LOCATE_NOW_FIELDS &locate_now_t_msg
 #define CARD_SUMMARY_REQUEST_FIELDS &card_summary_request_t_msg
 #define TRACK_REQUEST_FIELDS &track_request_t_msg
@@ -1508,6 +1562,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 
 /* Maximum encoded size of messages (where known) */
 #define BEACON_KEY_SET_SIZE                      32
+#define BENCH_WINDOWS_SIZE                       18
 #define BLE_WINDOW_SIZE                          154
 #define CARD_SUMMARY_REQUEST_SIZE                12
 #define CONFIG_ACCELEROMETER_SIZE                14
@@ -1522,7 +1577,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define CONFIG_SYSTEM_SIZE                       34
 #define CONFIG_TIME_WINDOW_SIZE                  32
 #define CONFIG_ZONE_SIZE                         12
-#define DOWNLINK_PACKET_SIZE                     1032
+#define DOWNLINK_PACKET_SIZE                     1053
 #define FIND_MODE_SIZE                           12
 #define GEOFENCE_DATA_SIZE                       200
 #define GEO_POINT_SIZE                           22

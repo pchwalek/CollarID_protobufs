@@ -63,6 +63,9 @@ PB_BIND(BLE_WINDOW, ble_window_t, AUTO)
 PB_BIND(STORAGE_DRAIN, storage_drain_t, AUTO)
 
 
+PB_BIND(BENCH_WINDOWS, bench_windows_t, AUTO)
+
+
 PB_BIND(LOCATE_NOW, locate_now_t, AUTO)
 
 

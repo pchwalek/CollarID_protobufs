@@ -209,7 +209,8 @@ class GeneratedC(unittest.TestCase):
         # old: BLE_WINDOW_SIZE 42 (before the image fields, 2026-11-26)
         self.assertRegex(read("downlink.pb.h"), r"#define BLE_WINDOW_SIZE\s+154\b")
         # old: DOWNLINK_PACKET_SIZE 1030 (before ConfigTimeWindow.yearly, 2 B, 2026-11-28)
-        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1032\b")
+        # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
+        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1053\b")
         for f in ("uint32_t image_len;", "pb_byte_t image_sha256[32];", "uint32_t image_build;",
                   "pb_byte_t image_sig[64];"):
             self.assertIn(f, s)

@@ -125,7 +125,7 @@ class GeneratedC(unittest.TestCase):
                          r"OPTIONAL, BOOL,\s+yearly,\s+6\)")
         # old: 30 / 481 / 1030
         for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 483),
-                            ("DOWNLINK_PACKET_SIZE", 1032)):
+                            ("DOWNLINK_PACKET_SIZE", 1053)):   # old: 1032 (before bench_windows, 2026-12-07)
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
         # message.proto carries a ConfigFragment in the collar's report: its
         # bounds follow (message.pb.h regenerated). old: 508 / 2586
