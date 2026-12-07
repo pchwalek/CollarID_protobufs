@@ -403,6 +403,13 @@ message ScheduleConfig {
 message ScheduleConfigPacket {
   bool engaged = 1;
   repeated ScheduleConfig schedules = 2; // capped to 5 schedules in options
+  // 0 from the apps. 27: restart into the radio's DFU. 34 (2026-12-07, the
+  // commissioning station only, collarID_thread bench_judge.h): this write is
+  // the test schedule of a collar whose radio cannot send files; engaged, the
+  // collar judges the test's recordings itself at its next magnet swipe and
+  // reports in SystemStatePacket.hw_diag bits 9-12. Not kept on the card: any
+  // other write, CMD_DISENGAGE, CMD_FACTORY_RESET or a power loss ends it, and
+  // it lapses 6 h after the write.
   uint32 special_mode = 3;
 
   // ---- BLE config tunnel (fw 305+) ----
@@ -848,6 +855,12 @@ message SystemStatePacket {
   // LoRaWAN uplinks; the microphone fault is NOT mirrored on bit 8 (that
   // position is mortality there), it rides ErrorFlags bit 10. Absent on
   // older firmware.
+  // Bits 9-12 (2026-12-07, collarID_thread bench_judge.h): the commissioning
+  // test judged on the collar itself, for a radio that cannot send files.
+  // 0 unless the collar judged at this start (special_mode 34 below):
+  //   9 judged, 10 fault: no sound take passed, 11 fault: the movement file
+  //   did not pass, 12 fault: no sound take or no movement file from the test.
+  // Not parts: the apps read bits 0-8 only, and they never ride an uplink.
   optional uint32 hw_diag = 7;
   // Lost-mode beacon key status, read WITHOUT writing anything (fw gate:
   // firmware main build TBD, set at merge). This packet is what both radios
