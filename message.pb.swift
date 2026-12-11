@@ -592,6 +592,39 @@ struct ErrorFlags: Sendable {
   init() {}
 }
 
+/// Positions the collar holds (2026-12-11): how many fixes its history
+/// holds and the times of the oldest and newest. Sent on direct-radio
+/// reports only (never LoRaWAN). Absent on firmware before
+/// FIX_INVENTORY_MIN_FW_BUILD: a reader shows nothing, never zero.
+///
+/// The history is the collar's /gps_hist.bin (collarID_thread
+/// Core/Inc/gps_hist.h, docs/DESIGN_gps_history.md): the last 9216 fixes in
+/// arrival order, the ones CMD_SEND_TRACK serves. count is at most 9216;
+/// oldest_epoch and newest_epoch are the UTC seconds of the oldest and the
+/// newest fix it holds. Present with count 0 (an empty message) when the
+/// collar has a card and no fix in its history, and then both times are 0:
+/// that is a known "none", which an absent field is not. Absent as well
+/// when the collar has no card this start, and on the reports sent before
+/// the collar has read its history once after a start. 17 B on a report at
+/// its largest (2 + 3 + 6 + 6: a history holds 9216 fixes at most).
+/// CMD_CLEAR_RECORDINGS, CMD_REFORMAT_CARD and CMD_FACTORY_RESET erase the
+/// history, and the next report then says count 0.
+struct FixInventory: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var count: UInt32 = 0
+
+  var oldestEpoch: UInt32 = 0
+
+  var newestEpoch: UInt32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
 struct Deployment: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -689,6 +722,34 @@ struct Deployment: @unchecked Sendable {
   var hasGpsBlock: Bool {return _storage._gpsBlock != nil}
   /// Clears the value of `gpsBlock`. Subsequent reads from it will return its default value.
   mutating func clearGpsBlock() {_uniqueStorage()._gpsBlock = nil}
+
+  /// Direct-radio reports (2026-12-11; the periodic report to a Spotter
+  /// and every reply to a Spotter's call), from DIRECT_STATUS_MIN_FW_BUILD
+  /// = FIX_INVENTORY_MIN_FW_BUILD = 709 (the build it is on its branch,
+  /// collarID_thread feat/spotter-field; checked again at merge):
+  ///   - errorFlags also carries the microphone fault (bit 10) and the
+  ///     sensor faults (bits 0-4 and 6, with bit 7 "diagnostics ran"; a
+  ///     sensor that fails after the start raises its bit too), the same
+  ///     word a LoRaWAN uplink carries. Before that build a direct-radio
+  ///     report carried only bits 8, 9, 12 and 14 of them;
+  ///   - space_remaining_mb (3) is on every report of a collar that has
+  ///     read its card's free space since it started: the last reading,
+  ///     not only a fresh one. LoRaWAN is as it was (a fresh reading only);
+  ///   - fix_inventory (11), never on LoRaWAN.
+  /// A reader treats an absent field as "not known", never as healthy,
+  /// empty or zero. When a report would be longer than its frame allows,
+  /// the sensor blocks wait for the next report before these two do, and
+  /// the next report then lets these two go first, so neither side waits
+  /// more than one report (collarID_thread Core/Inc/uplink_budget.h,
+  /// UplinkBudget_FitDirect); the positions always go last.
+  var fixInventory: FixInventory {
+    get {return _storage._fixInventory ?? FixInventory()}
+    set {_uniqueStorage()._fixInventory = newValue}
+  }
+  /// Returns true if `fixInventory` has been explicitly set.
+  var hasFixInventory: Bool {return _storage._fixInventory != nil}
+  /// Clears the value of `fixInventory`. Subsequent reads from it will return its default value.
+  mutating func clearFixInventory() {_uniqueStorage()._fixInventory = nil}
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -1812,6 +1873,50 @@ extension ErrorFlags: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
   }
 }
 
+extension FixInventory: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = "FixInventory"
+  static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
+    1: .same(proto: "count"),
+    2: .standard(proto: "oldest_epoch"),
+    3: .standard(proto: "newest_epoch"),
+  ]
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.count) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.oldestEpoch) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.newestEpoch) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.count != 0 {
+      try visitor.visitSingularUInt32Field(value: self.count, fieldNumber: 1)
+    }
+    if self.oldestEpoch != 0 {
+      try visitor.visitSingularUInt32Field(value: self.oldestEpoch, fieldNumber: 2)
+    }
+    if self.newestEpoch != 0 {
+      try visitor.visitSingularUInt32Field(value: self.newestEpoch, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: FixInventory, rhs: FixInventory) -> Bool {
+    if lhs.count != rhs.count {return false}
+    if lhs.oldestEpoch != rhs.oldestEpoch {return false}
+    if lhs.newestEpoch != rhs.newestEpoch {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "Deployment"
   static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
@@ -1825,6 +1930,7 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
     8: .same(proto: "errorFlags"),
     9: .same(proto: "addon"),
     10: .standard(proto: "gps_block"),
+    11: .standard(proto: "fix_inventory"),
   ]
 
   fileprivate class _StorageClass {
@@ -1838,6 +1944,7 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
     var _errorFlags: ErrorFlags? = nil
     var _addon: [AddonReport] = []
     var _gpsBlock: Data? = nil
+    var _fixInventory: FixInventory? = nil
 
     #if swift(>=5.10)
       // This property is used as the initial default value for new instances of the type.
@@ -1862,6 +1969,7 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
       _errorFlags = source._errorFlags
       _addon = source._addon
       _gpsBlock = source._gpsBlock
+      _fixInventory = source._fixInventory
     }
   }
 
@@ -1890,6 +1998,7 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
         case 8: try { try decoder.decodeSingularMessageField(value: &_storage._errorFlags) }()
         case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._addon) }()
         case 10: try { try decoder.decodeSingularBytesField(value: &_storage._gpsBlock) }()
+        case 11: try { try decoder.decodeSingularMessageField(value: &_storage._fixInventory) }()
         default: break
         }
       }
@@ -1932,6 +2041,9 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
       try { if let v = _storage._gpsBlock {
         try visitor.visitSingularBytesField(value: v, fieldNumber: 10)
       } }()
+      try { if let v = _storage._fixInventory {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 11)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -1951,6 +2063,7 @@ extension Deployment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementatio
         if _storage._errorFlags != rhs_storage._errorFlags {return false}
         if _storage._addon != rhs_storage._addon {return false}
         if _storage._gpsBlock != rhs_storage._gpsBlock {return false}
+        if _storage._fixInventory != rhs_storage._fixInventory {return false}
         return true
       }
       if !storagesAreEqual {return false}

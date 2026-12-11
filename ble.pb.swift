@@ -1651,6 +1651,13 @@ struct ScheduleConfigPacket: @unchecked Sendable {
   /// capped to 5 schedules in options
   var schedules: [ScheduleConfig] = []
 
+  /// 0 from the apps. 27: restart into the radio's DFU. 34 (2026-12-07, the
+  /// commissioning station only, collarID_thread bench_judge.h): this write is
+  /// the test schedule of a collar whose radio cannot send files; engaged, the
+  /// collar judges the test's recordings itself at its next magnet swipe and
+  /// reports in SystemStatePacket.hw_diag bits 9-12. Not kept on the card: any
+  /// other write, CMD_DISENGAGE, CMD_FACTORY_RESET or a power loss ends it, and
+  /// it lapses 6 h after the write.
   var specialMode: UInt32 = 0
 
   /// ---- BLE config tunnel (fw 305+) ----
@@ -2082,6 +2089,37 @@ struct CfgEchoPacket: @unchecked Sendable {
     set {_uniqueStorage()._recClearRemoved = newValue}
   }
 
+  ///
+  /// CMD_REFORMAT_CARD (downlink.proto, 34; 2026-12-11): what became of the
+  /// last one asked since the collar started. On the echo of the frame that
+  /// carried the command and, from then until the collar restarts, on every
+  /// echo that carries no fence_report, slot_report or names answer, so a
+  /// client reads the end of a long format with ble_query = 1.
+  ///   0  (absent) never asked, or firmware that predates the command (fw
+  ///      gate REFORMAT_CARD_MIN_FW_BUILD)
+  ///   1  done: the card is formatted, the settings and the schedule are
+  ///      written back, the collar is not engaged
+  ///   2  the format failed: the card is as it was, or unreadable (the
+  ///      collar's log names it). Also a card that is not exFAT, which the
+  ///      collar does not format: that one is as it was
+  ///   3  formatted, but the settings file could not be written: at the
+  ///      next start the collar writes its stored radio settings and keys,
+  ///      without the schedule
+  ///   4  still working: ask again with ble_query = 1 about every 2 s
+  ///   5  no card
+  ///   6  not started, the card as it was: a recording was open (never the
+  ///      case in a Bluetooth session)
+  /// With 1 and 3 everything that was on the card is gone, the GPS history
+  /// included. Once a format has started (1, 3, and 2 unless the card was
+  /// not exFAT) the collar is not engaged and the last position it held is
+  /// forgotten, whatever became of the format. With 5, 6 and a card that is
+  /// not exFAT nothing about the collar or the card changed.
+  /// 3 B on the wire at most; a status echo stays inside the 182 B read.
+  var cardReformatStatus: UInt32 {
+    get {return _storage._cardReformatStatus}
+    set {_uniqueStorage()._cardReformatStatus = newValue}
+  }
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -2274,6 +2312,12 @@ struct SystemStatePacket: @unchecked Sendable {
   /// LoRaWAN uplinks; the microphone fault is NOT mirrored on bit 8 (that
   /// position is mortality there), it rides ErrorFlags bit 10. Absent on
   /// older firmware.
+  /// Bits 9-12 (2026-12-07, collarID_thread bench_judge.h): the commissioning
+  /// test judged on the collar itself, for a radio that cannot send files.
+  /// 0 unless the collar judged at this start (special_mode 34 below):
+  ///   9 judged, 10 fault: no sound take passed, 11 fault: the movement file
+  ///   did not pass, 12 fault: no sound take or no movement file from the test.
+  /// Not parts: the apps read bits 0-8 only, and they never ride an uplink.
   var hwDiag: UInt32 {
     get {return _storage._hwDiag ?? 0}
     set {_uniqueStorage()._hwDiag = newValue}
@@ -3906,6 +3950,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     22: .standard(proto: "sched_names"),
     23: .standard(proto: "rec_clear_status"),
     24: .standard(proto: "rec_clear_removed"),
+    25: .standard(proto: "card_reformat_status"),
   ]
 
   fileprivate class _StorageClass {
@@ -3933,6 +3978,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     var _schedNames: Data = Data()
     var _recClearStatus: UInt32 = 0
     var _recClearRemoved: UInt32 = 0
+    var _cardReformatStatus: UInt32 = 0
 
     #if swift(>=5.10)
       // This property is used as the initial default value for new instances of the type.
@@ -3971,6 +4017,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       _schedNames = source._schedNames
       _recClearStatus = source._recClearStatus
       _recClearRemoved = source._recClearRemoved
+      _cardReformatStatus = source._cardReformatStatus
     }
   }
 
@@ -4013,6 +4060,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         case 22: try { try decoder.decodeSingularBytesField(value: &_storage._schedNames) }()
         case 23: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearStatus) }()
         case 24: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearRemoved) }()
+        case 25: try { try decoder.decodeSingularUInt32Field(value: &_storage._cardReformatStatus) }()
         default: break
         }
       }
@@ -4097,6 +4145,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       if _storage._recClearRemoved != 0 {
         try visitor.visitSingularUInt32Field(value: _storage._recClearRemoved, fieldNumber: 24)
       }
+      if _storage._cardReformatStatus != 0 {
+        try visitor.visitSingularUInt32Field(value: _storage._cardReformatStatus, fieldNumber: 25)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4130,6 +4181,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         if _storage._schedNames != rhs_storage._schedNames {return false}
         if _storage._recClearStatus != rhs_storage._recClearStatus {return false}
         if _storage._recClearRemoved != rhs_storage._recClearRemoved {return false}
+        if _storage._cardReformatStatus != rhs_storage._cardReformatStatus {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -232,6 +232,29 @@ typedef struct error_flags {
     uint32_t flag;
 } error_flags_t;
 
+/* Positions the collar holds (2026-12-11): how many fixes its history
+ holds and the times of the oldest and newest. Sent on direct-radio
+ reports only (never LoRaWAN). Absent on firmware before
+ FIX_INVENTORY_MIN_FW_BUILD: a reader shows nothing, never zero.
+
+ The history is the collar's /gps_hist.bin (collarID_thread
+ Core/Inc/gps_hist.h, docs/DESIGN_gps_history.md): the last 9216 fixes in
+ arrival order, the ones CMD_SEND_TRACK serves. count is at most 9216;
+ oldest_epoch and newest_epoch are the UTC seconds of the oldest and the
+ newest fix it holds. Present with count 0 (an empty message) when the
+ collar has a card and no fix in its history, and then both times are 0:
+ that is a known "none", which an absent field is not. Absent as well
+ when the collar has no card this start, and on the reports sent before
+ the collar has read its history once after a start. 17 B on a report at
+ its largest (2 + 3 + 6 + 6: a history holds 9216 fixes at most).
+ CMD_CLEAR_RECORDINGS, CMD_REFORMAT_CARD and CMD_FACTORY_RESET erase the
+ history, and the next report then says count 0. */
+typedef struct fix_inventory {
+    uint32_t count;
+    uint32_t oldest_epoch;
+    uint32_t newest_epoch;
+} fix_inventory_t;
+
 typedef struct addon_report {
     uint32_t uid; /* add-on die UID */
     uint32_t node_type; /* AddonNodeType (addon.proto) */
@@ -293,6 +316,27 @@ typedef struct deployment {
  test_vectors/gps_block_v1.json). */
     bool has_gps_block;
     deployment_gps_block_t gps_block;
+    /* Direct-radio reports (2026-12-11; the periodic report to a Spotter
+ and every reply to a Spotter's call), from DIRECT_STATUS_MIN_FW_BUILD
+ = FIX_INVENTORY_MIN_FW_BUILD = 709 (the build it is on its branch,
+ collarID_thread feat/spotter-field; checked again at merge):
+   - errorFlags also carries the microphone fault (bit 10) and the
+     sensor faults (bits 0-4 and 6, with bit 7 "diagnostics ran"; a
+     sensor that fails after the start raises its bit too), the same
+     word a LoRaWAN uplink carries. Before that build a direct-radio
+     report carried only bits 8, 9, 12 and 14 of them;
+   - space_remaining_mb (3) is on every report of a collar that has
+     read its card's free space since it started: the last reading,
+     not only a fresh one. LoRaWAN is as it was (a fresh reading only);
+   - fix_inventory (11), never on LoRaWAN.
+ A reader treats an absent field as "not known", never as healthy,
+ empty or zero. When a report would be longer than its frame allows,
+ the sensor blocks wait for the next report before these two do, and
+ the next report then lets these two go first, so neither side waits
+ more than one report (collarID_thread Core/Inc/uplink_budget.h,
+ UplinkBudget_FitDirect); the positions always go last. */
+    bool has_fix_inventory;
+    fix_inventory_t fix_inventory;
 } deployment_t;
 
 /* Schedule self-report: the device describes its RUNNING config to the
@@ -446,6 +490,7 @@ extern "C" {
 
 
 
+
 /* Initializer values for message structs */
 #define SYSTEM_INFO_PACKET_INIT_DEFAULT          {false, SYSTEM_SENSOR_SUMMARY_INIT_DEFAULT, false, SD_CARD_STATE_INIT_DEFAULT, false, BATTERY_STATE_INIT_DEFAULT, false, METADATA_INIT_DEFAULT, false, GPS_DATA_INIT_DEFAULT}
 #define METADATA_INIT_DEFAULT                    {0}
@@ -459,7 +504,8 @@ extern "C" {
 #define ENV_DATA_INIT_DEFAULT                    {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define PARTICULATE_DATA_INIT_DEFAULT            {0, 0, 0, false, 0}
 #define ERROR_FLAGS_INIT_DEFAULT                 {0}
-#define DEPLOYMENT_INIT_DEFAULT                  {false, PARTICULATE_DATA_INIT_DEFAULT, false, ENV_DATA_INIT_DEFAULT, false, 0, 0, false, ACC_STATS_INIT_DEFAULT, false, 0, 0, {GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT}, false, ERROR_FLAGS_INIT_DEFAULT, 0, {ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT}, false, {0, {0}}}
+#define FIX_INVENTORY_INIT_DEFAULT               {0, 0, 0}
+#define DEPLOYMENT_INIT_DEFAULT                  {false, PARTICULATE_DATA_INIT_DEFAULT, false, ENV_DATA_INIT_DEFAULT, false, 0, 0, false, ACC_STATS_INIT_DEFAULT, false, 0, 0, {GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT, GPS_DATA_2_INIT_DEFAULT}, false, ERROR_FLAGS_INIT_DEFAULT, 0, {ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT, ADDON_REPORT_INIT_DEFAULT}, false, {0, {0}}, false, FIX_INVENTORY_INIT_DEFAULT}
 #define ADDON_REPORT_INIT_DEFAULT                {0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_REPORT_INIT_DEFAULT               {0, 0, 0, false, CONFIG_FRAGMENT_INIT_DEFAULT, 0}
 #define BEACON_KEY_STATUS_INIT_DEFAULT           {0, 0, {0, {0}}, 0}
@@ -477,7 +523,8 @@ extern "C" {
 #define ENV_DATA_INIT_ZERO                       {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define PARTICULATE_DATA_INIT_ZERO               {0, 0, 0, false, 0}
 #define ERROR_FLAGS_INIT_ZERO                    {0}
-#define DEPLOYMENT_INIT_ZERO                     {false, PARTICULATE_DATA_INIT_ZERO, false, ENV_DATA_INIT_ZERO, false, 0, 0, false, ACC_STATS_INIT_ZERO, false, 0, 0, {GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO}, false, ERROR_FLAGS_INIT_ZERO, 0, {ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO}, false, {0, {0}}}
+#define FIX_INVENTORY_INIT_ZERO                  {0, 0, 0}
+#define DEPLOYMENT_INIT_ZERO                     {false, PARTICULATE_DATA_INIT_ZERO, false, ENV_DATA_INIT_ZERO, false, 0, 0, false, ACC_STATS_INIT_ZERO, false, 0, 0, {GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO, GPS_DATA_2_INIT_ZERO}, false, ERROR_FLAGS_INIT_ZERO, 0, {ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO, ADDON_REPORT_INIT_ZERO}, false, {0, {0}}, false, FIX_INVENTORY_INIT_ZERO}
 #define ADDON_REPORT_INIT_ZERO                   {0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_REPORT_INIT_ZERO                  {0, 0, 0, false, CONFIG_FRAGMENT_INIT_ZERO, 0}
 #define BEACON_KEY_STATUS_INIT_ZERO              {0, 0, {0, {0}}, 0}
@@ -544,6 +591,9 @@ extern "C" {
 #define PARTICULATE_DATA_PM10_TAG                3
 #define PARTICULATE_DATA_TIMESTAMP_TAG           4
 #define ERROR_FLAGS_FLAG_TAG                     1
+#define FIX_INVENTORY_COUNT_TAG                  1
+#define FIX_INVENTORY_OLDEST_EPOCH_TAG           2
+#define FIX_INVENTORY_NEWEST_EPOCH_TAG           3
 #define ADDON_REPORT_UID_TAG                     1
 #define ADDON_REPORT_NODE_TYPE_TAG               2
 #define ADDON_REPORT_LAST_CHECKIN_EPOCH_TAG      3
@@ -564,6 +614,7 @@ extern "C" {
 #define DEPLOYMENT_ERROR_FLAGS_TAG               8
 #define DEPLOYMENT_ADDON_TAG                     9
 #define DEPLOYMENT_GPS_BLOCK_TAG                 10
+#define DEPLOYMENT_FIX_INVENTORY_TAG             11
 #define CONFIG_REPORT_SCHED_CRC_TAG              1
 #define CONFIG_REPORT_FRAG_INDEX_TAG             2
 #define CONFIG_REPORT_FRAG_TOTAL_TAG             3
@@ -704,6 +755,13 @@ X(a, STATIC,   SINGULAR, UINT32,   flag,              1)
 #define ERROR_FLAGS_CALLBACK NULL
 #define ERROR_FLAGS_DEFAULT NULL
 
+#define FIX_INVENTORY_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UINT32,   count,             1) \
+X(a, STATIC,   SINGULAR, UINT32,   oldest_epoch,      2) \
+X(a, STATIC,   SINGULAR, UINT32,   newest_epoch,      3)
+#define FIX_INVENTORY_CALLBACK NULL
+#define FIX_INVENTORY_DEFAULT NULL
+
 #define DEPLOYMENT_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  particulate_data,   1) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  env_data,          2) \
@@ -714,7 +772,8 @@ X(a, STATIC,   OPTIONAL, UINT32,   steps,             6) \
 X(a, STATIC,   REPEATED, MESSAGE,  gps_data,          7) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  error_flags,       8) \
 X(a, STATIC,   REPEATED, MESSAGE,  addon,             9) \
-X(a, STATIC,   OPTIONAL, BYTES,    gps_block,        10)
+X(a, STATIC,   OPTIONAL, BYTES,    gps_block,        10) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  fix_inventory,    11)
 #define DEPLOYMENT_CALLBACK NULL
 #define DEPLOYMENT_DEFAULT NULL
 #define deployment_t_particulate_data_MSGTYPE particulate_data_t
@@ -723,6 +782,7 @@ X(a, STATIC,   OPTIONAL, BYTES,    gps_block,        10)
 #define deployment_t_gps_data_MSGTYPE gps_data_2_t
 #define deployment_t_error_flags_MSGTYPE error_flags_t
 #define deployment_t_addon_MSGTYPE addon_report_t
+#define deployment_t_fix_inventory_MSGTYPE fix_inventory_t
 
 #define ADDON_REPORT_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   uid,               1) \
@@ -800,6 +860,7 @@ extern const pb_msgdesc_t acc_stats_t_msg;
 extern const pb_msgdesc_t env_data_t_msg;
 extern const pb_msgdesc_t particulate_data_t_msg;
 extern const pb_msgdesc_t error_flags_t_msg;
+extern const pb_msgdesc_t fix_inventory_t_msg;
 extern const pb_msgdesc_t deployment_t_msg;
 extern const pb_msgdesc_t addon_report_t_msg;
 extern const pb_msgdesc_t config_report_t_msg;
@@ -820,6 +881,7 @@ extern const pb_msgdesc_t message_packet_t_msg;
 #define ENV_DATA_FIELDS &env_data_t_msg
 #define PARTICULATE_DATA_FIELDS &particulate_data_t_msg
 #define ERROR_FLAGS_FIELDS &error_flags_t_msg
+#define FIX_INVENTORY_FIELDS &fix_inventory_t_msg
 #define DEPLOYMENT_FIELDS &deployment_t_msg
 #define ADDON_REPORT_FIELDS &addon_report_t_msg
 #define CONFIG_REPORT_FIELDS &config_report_t_msg
@@ -836,11 +898,12 @@ extern const pb_msgdesc_t message_packet_t_msg;
 #define CARD_SUMMARY_SIZE                        193
 #define CONFIG_PACKET_SIZE                       16
 #define CONFIG_REPORT_SIZE                       510
-#define DEPLOYMENT_SIZE                          1888
+#define DEPLOYMENT_SIZE                          1908
 #define ENV_DATA_SIZE                            41
 #define ERROR_FLAGS_SIZE                         6
+#define FIX_INVENTORY_SIZE                       18
 #define GPS_DATA_2_SIZE                          52
-#define MESSAGE_PACKET_SIZE                      2588
+#define MESSAGE_PACKET_SIZE                      2608
 #define METADATA_SIZE                            5
 #define PARTICULATE_DATA_SIZE                    24
 #define RADIO_INFO_SIZE                          33

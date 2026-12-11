@@ -286,6 +286,77 @@ nanopb bound that moved: `DOWNLINK_PACKET_SIZE` 1053 (was 1032). Firmware:
 collarID_thread `Core/Inc/bench_windows.h`; the station:
 `scripts/fleet_flash/commissioning.py` `bench_downlink`.
 
+## Reformat the card (`CMD_REFORMAT_CARD`, `CfgEchoPacket.card_reformat_status`)
+
+`CMD_REFORMAT_CARD` (34, added 2026-12-11; Patrick: "can we allow the users to
+reformat on device which clears the card and puts the config and schedule back
+on?") formats the collar's card the collar's own way and writes the settings
+back from what the collar is running with. It travels only through the BLE
+config tunnel, like `CMD_FACTORY_RESET` and `CMD_CLEAR_RECORDINGS`; over
+LoRaWAN the collar logs it and does not run it, and over the direct radio its
+ACK says 7. The collar does not restart, and it comes back **not engaged**.
+
+| | |
+|---|---|
+| Written back | `CONFIG.CSV` (radio settings and keys, lost mode, mortality, system settings, the schedule and its names, `engaged,no`); the zones; the add-on pairing; the LoRaWAN session (no rejoin, no frame counter starts again) |
+| In the collar, not touched | the radio keys and their counters; the clock calibration |
+| **Gone for good** | sound, movement and magnetometer recordings; the log; **the GPS history** (every position no message has carried yet: `CMD_SEND_TRACK` and `Deployment.fix_inventory` start from nothing); the rings of sent messages (the collar's own message numbers start again at 0); the index of what is on the card; the magnetometer calibrations and their captures; any file the collar does not know; the last position, on the card and in the collar |
+
+A client writes one tunnel frame (`DownlinkPacket` with `command = 34`: the
+bytes `10 22`, or `08 <epoch as a varint> 10 22`) and reads
+`CfgEchoPacket.card_reformat_status = 25` from the echo:
+
+| value | |
+|---|---|
+| 0 / absent | never asked, or firmware before the gate |
+| 1 | done: formatted, settings and schedule written back, not engaged |
+| 2 | the format failed: the card as it was, or unreadable (the collar's log names it); also a card that is not exFAT, which is not formatted |
+| 3 | formatted, but the settings file could not be written: at the next start the collar writes its stored radio settings and keys, without the schedule |
+| 4 | still working: ask again with `ble_query = 1` about every 2 s |
+| 5 | no card |
+| 6 | not started: a recording was open (never the case in a Bluetooth session) |
+
+Once a format has started (1, 3, and 2 unless the card was not exFAT) the
+collar is not engaged and its last position is forgotten; with 5, 6 and a card
+that is not exFAT nothing changed. The collar answers on the frame's own echo
+when the work ended within 45 s (a 2 TB card formats in about 15 s), else
+with 4, and the field then rides every status echo until the collar restarts
+(never an echo with a `fence_report`, a `slot_report` or a names answer). A
+client that leaves while the collar is working does no harm: the collar
+finishes before it sleeps. A power loss between the format and the settings
+file ends as 3 does. 3 B on the wire; nanopb bounds that moved:
+`CFG_ECHO_PACKET_SIZE` 558 (was 551), `SCHEDULE_CONFIG_PACKET_SIZE` 1980 (was
+1973). Firmware gate: `REFORMAT_CARD_MIN_FW_BUILD` = 709, the build the
+command is on its branch (collarID_thread `feat/spotter-field`); checked again
+at merge. Firmware: collarID_thread `Core/Inc/card_reformat.h`.
+
+## Direct-radio reports: status and the positions held (`Deployment.fix_inventory`)
+
+From 2026-12-11 (gates `DIRECT_STATUS_MIN_FW_BUILD` = `FIX_INVENTORY_MIN_FW_BUILD`
+= 709, as above) a direct-radio report (the periodic report a Spotter hears and
+every reply to a Spotter's call) tells a person in the field how the collar is
+doing without LoRaWAN:
+
+| `Deployment` | |
+|---|---|
+| `errorFlags = 8` | now also the microphone fault (bit 10) and the sensor faults (bits 0-4 and 6, with bit 7), the word a LoRaWAN uplink carries. Before: only bits 8, 9, 12 and 14 of them |
+| `space_remaining_mb = 3` | on every report once the collar has read its card's free space since it started (the last reading, not only a fresh one). LoRaWAN as before |
+| `fix_inventory = 11` | `FixInventory { count = 1, oldest_epoch = 2, newest_epoch = 3 }`: how many positions the collar's history holds (at most 9216) and the UTC seconds of the oldest and the newest. Never on LoRaWAN |
+
+A reader treats an absent field as "not known", never as healthy, empty or
+zero: `fix_inventory` present and empty (`5a 00`) is a card with no position
+in its history; absent is firmware before the gate, a collar with no card, or
+a report sent before the collar read its history. 17 B at most (`5a 0f 08 a4
+01 10 b8 c8 ff d7 06 18 98 85 ef d8 06` for 164 positions, 2026-11-20 06:10:00
+to 2026-12-11 09:30:00 UTC). When a report would be longer than its frame
+allows (238 B sealed, 255 B plain, less in Japan and Korea), the sensor blocks
+wait for the next report before these two do, the next report then lets these
+two go first, and the positions always go last. nanopb bounds that moved:
+`DEPLOYMENT_SIZE` 1908 (was 1888), `MESSAGE_PACKET_SIZE` 2608 (was 2588);
+`deployment_t` grows by 16 B on a Cortex-M33.
+`reference/test_spotter_field_contract.py` pins the numbers, the words, the
+generated C, Python and Swift, and the bytes of both sections.
+
 ## Magnetometer calibration (`CMD_MAG_CALIBRATE`, `CfgEchoPacket.mag_cal`)
 
 `CMD_MAG_CALIBRATE` (20) and `CMD_MAG_CALIBRATE_ABORT` (21) travel only

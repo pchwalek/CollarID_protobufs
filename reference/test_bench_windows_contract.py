@@ -29,7 +29,9 @@ class ProtoContract(unittest.TestCase):
     def test_command_number(self):
         cmds = enum_values("downlink.proto", "CommandType")
         self.assertEqual(cmds.get(COMMAND[0]), COMMAND[1])
-        self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 33")
+        # old: self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 33")
+        # 2026-12-11: CMD_REFORMAT_CARD (34) came next, tunnel only too.
+        self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
 
     def test_fields(self):
         dl = message_fields("downlink.proto", "DownlinkPacket")

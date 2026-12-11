@@ -72,7 +72,8 @@ class ProtoContract(unittest.TestCase):
         echo = message_fields("ble.proto", "CfgEchoPacket")
         for name, want in ECHO_FIELDS.items():
             self.assertEqual(echo[name], want)
-        self.assertEqual(max(n for _, n in echo.values()), 24)        # old: 22 (before rec_clear_status / _removed, 2026-11-29)
+        # old: 22 (before rec_clear_status / _removed, 2026-11-29); 24 (before card_reformat_status, 2026-12-11)
+        self.assertEqual(max(n for _, n in echo.values()), 25)
 
     def test_the_words_of_the_proto(self):
         ble = re.sub(r"\s*//\s*", " ", read("ble.proto"))
@@ -113,7 +114,8 @@ class GeneratedC(unittest.TestCase):
         # nanopb's bounds. old: 30 / 186 / 389 / 1622 (before yearly and the names, 2026-11-28)
         # old: the echo 537 and the packet 1959 (before clear_status / clear_removed, 2026-11-29)
         for macro, size in (("TIME_WINDOW_SIZE", 32), ("SCHEDULE_CONFIG_SIZE", 188),
-                            ("CFG_ECHO_PACKET_SIZE", 551), ("SCHEDULE_CONFIG_PACKET_SIZE", 1973)):
+                            # old: 551 / 1973 (before card_reformat_status, 2026-12-11)
+                            ("CFG_ECHO_PACKET_SIZE", 558), ("SCHEDULE_CONFIG_PACKET_SIZE", 1980)):
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
 
     def test_downlink_header(self):
@@ -130,7 +132,8 @@ class GeneratedC(unittest.TestCase):
         # message.proto carries a ConfigFragment in the collar's report: its
         # bounds follow (message.pb.h regenerated). old: 508 / 2586
         m = read("message.pb.h")
-        for macro, size in (("CONFIG_REPORT_SIZE", 510), ("MESSAGE_PACKET_SIZE", 2588)):
+        # old: MESSAGE_PACKET_SIZE 2588 (before Deployment.fix_inventory, 2026-12-11: 20 B)
+        for macro, size in (("CONFIG_REPORT_SIZE", 510), ("MESSAGE_PACKET_SIZE", 2608)):
             self.assertRegex(m, r"#define %s\s+%d\b" % (macro, size))
 
     def test_contracts_header(self):

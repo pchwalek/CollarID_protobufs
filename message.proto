@@ -219,6 +219,29 @@ message ErrorFlags{
     uint32 flag = 1;
 }
 
+// Positions the collar holds (2026-12-11): how many fixes its history
+// holds and the times of the oldest and newest. Sent on direct-radio
+// reports only (never LoRaWAN). Absent on firmware before
+// FIX_INVENTORY_MIN_FW_BUILD: a reader shows nothing, never zero.
+//
+// The history is the collar's /gps_hist.bin (collarID_thread
+// Core/Inc/gps_hist.h, docs/DESIGN_gps_history.md): the last 9216 fixes in
+// arrival order, the ones CMD_SEND_TRACK serves. count is at most 9216;
+// oldest_epoch and newest_epoch are the UTC seconds of the oldest and the
+// newest fix it holds. Present with count 0 (an empty message) when the
+// collar has a card and no fix in its history, and then both times are 0:
+// that is a known "none", which an absent field is not. Absent as well
+// when the collar has no card this start, and on the reports sent before
+// the collar has read its history once after a start. 17 B on a report at
+// its largest (2 + 3 + 6 + 6: a history holds 9216 fixes at most).
+// CMD_CLEAR_RECORDINGS, CMD_REFORMAT_CARD and CMD_FACTORY_RESET erase the
+// history, and the next report then says count 0.
+message FixInventory {
+  uint32 count        = 1;
+  uint32 oldest_epoch = 2;
+  uint32 newest_epoch = 3;
+}
+
 message Deployment{
     optional ParticulateData particulateData = 1;
 
@@ -254,6 +277,27 @@ message Deployment{
     // reference/GPS_BLOCK_V1.md (codec reference/gps_block.py, vectors
     // test_vectors/gps_block_v1.json).
     optional bytes gps_block = 10;
+
+    // Direct-radio reports (2026-12-11; the periodic report to a Spotter
+    // and every reply to a Spotter's call), from DIRECT_STATUS_MIN_FW_BUILD
+    // = FIX_INVENTORY_MIN_FW_BUILD = 709 (the build it is on its branch,
+    // collarID_thread feat/spotter-field; checked again at merge):
+    //   - errorFlags also carries the microphone fault (bit 10) and the
+    //     sensor faults (bits 0-4 and 6, with bit 7 "diagnostics ran"; a
+    //     sensor that fails after the start raises its bit too), the same
+    //     word a LoRaWAN uplink carries. Before that build a direct-radio
+    //     report carried only bits 8, 9, 12 and 14 of them;
+    //   - space_remaining_mb (3) is on every report of a collar that has
+    //     read its card's free space since it started: the last reading,
+    //     not only a fresh one. LoRaWAN is as it was (a fresh reading only);
+    //   - fix_inventory (11), never on LoRaWAN.
+    // A reader treats an absent field as "not known", never as healthy,
+    // empty or zero. When a report would be longer than its frame allows,
+    // the sensor blocks wait for the next report before these two do, and
+    // the next report then lets these two go first, so neither side waits
+    // more than one report (collarID_thread Core/Inc/uplink_budget.h,
+    // UplinkBudget_FitDirect); the positions always go last.
+    optional FixInventory fix_inventory = 11;
 }
 
 message AddonReport {

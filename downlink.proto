@@ -306,6 +306,53 @@ enum CommandType {
   // that predates it logs an unknown command. Fw gate:
   // BENCH_WINDOWS_MIN_FW_BUILD (collarID_thread, set at merge).
   CMD_BENCH_WINDOWS       = 33;
+  // Reformat the card (2026-12-11, collarID_thread Core/Inc/card_reformat.h;
+  // Patrick: "can we allow the users to reformat on device which clears the
+  // card and puts the config and schedule back on?"). The collar formats
+  // its card its own way (exFAT, the card's own size, clusters of 512 KiB
+  // or more, labelled with the collar's ID: the factory reset's format)
+  // and then writes back, from the settings it is running with:
+  //   - CONFIG.CSV: the radio settings and keys, lost mode, mortality, the
+  //     system settings, the schedule and the schedule's names, with
+  //     engaged = no. The collar comes back NOT engaged and stays in its
+  //     Bluetooth session; it does not restart;
+  //   - the zones (GEOFENCE.BIN) and the add-on pairing (ADDONS.BIN);
+  //   - the LoRaWAN session (LoRaWAN_session.bin), read off the card before
+  //     the format: no rejoin, no frame counter starts again.
+  // The radio keys and their counters and the clock calibration are in the
+  // collar, not on the card, and are not touched.
+  // EVERYTHING ELSE ON THE CARD IS GONE FOR GOOD: the sound, movement and
+  // magnetometer recordings, the log, THE GPS HISTORY (every position the
+  // collar holds that no message has carried yet: CMD_SEND_TRACK and
+  // Deployment.fix_inventory then start from nothing), the rings of sent
+  // messages (the collar's own message numbers start again at 0, as on a
+  // new card), the index of what is on the card, the magnetometer
+  // calibrations (MAGCAL.CSV and their captures) and every file the collar
+  // does not know. The last position is forgotten too, on the card, in the
+  // collar's memory and in its backup registers, as CMD_CLEAR_RECORDINGS
+  // forgets it (only once the format has started: a request that is
+  // refused changes nothing). A client brings off what it wants to keep
+  // first.
+  // Accepted ONLY over the BLE config tunnel, like CMD_FACTORY_RESET and
+  // CMD_CLEAR_RECORDINGS: physical possession is the authority. Over
+  // LoRaWAN it is logged and not run; over the direct radio the ACK says 7
+  // (refused on this carrier). A Bluetooth session runs before the collar
+  // records anything, so no recording is open; were one open, nothing is
+  // done (status 6). The outcome comes back in
+  // CfgEchoPacket.card_reformat_status (ble.proto): on the frame's own echo
+  // when the work ended within 45 s (a 2 TB card formats in about 15 s),
+  // else that echo says 4 (still working) and the client asks again with
+  // ble_query = 1 about every 2 s. Asked again while working, the collar
+  // only waits for the work that is running. A power loss between the
+  // format and the settings file leaves a card with no CONFIG.CSV: at the
+  // next start the collar writes its stored radio settings and keys, not
+  // engaged, without the schedule (as status 3). A card that is not exFAT
+  // is not formatted (status 2, the card as it was). Firmware that predates
+  // it logs an unknown command and its echo carries no card_reformat_status:
+  // only a 1 means the card was formatted and the settings are back.
+  // Fw gate: REFORMAT_CARD_MIN_FW_BUILD = 709 (the build it is on its
+  // branch, collarID_thread feat/spotter-field; checked again at merge).
+  CMD_REFORMAT_CARD       = 34;
 }
 
 // ---- Geofence ----

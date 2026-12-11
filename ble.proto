@@ -704,6 +704,33 @@ message CfgEchoPacket {
   // clear_...: the Swift generator renames such a field.)
   uint32  rec_clear_status  = 23;
   uint32  rec_clear_removed = 24;
+  //
+  // CMD_REFORMAT_CARD (downlink.proto, 34; 2026-12-11): what became of the
+  // last one asked since the collar started. On the echo of the frame that
+  // carried the command and, from then until the collar restarts, on every
+  // echo that carries no fence_report, slot_report or names answer, so a
+  // client reads the end of a long format with ble_query = 1.
+  //   0  (absent) never asked, or firmware that predates the command (fw
+  //      gate REFORMAT_CARD_MIN_FW_BUILD)
+  //   1  done: the card is formatted, the settings and the schedule are
+  //      written back, the collar is not engaged
+  //   2  the format failed: the card is as it was, or unreadable (the
+  //      collar's log names it). Also a card that is not exFAT, which the
+  //      collar does not format: that one is as it was
+  //   3  formatted, but the settings file could not be written: at the
+  //      next start the collar writes its stored radio settings and keys,
+  //      without the schedule
+  //   4  still working: ask again with ble_query = 1 about every 2 s
+  //   5  no card
+  //   6  not started, the card as it was: a recording was open (never the
+  //      case in a Bluetooth session)
+  // With 1 and 3 everything that was on the card is gone, the GPS history
+  // included. Once a format has started (1, 3, and 2 unless the card was
+  // not exFAT) the collar is not engaged and the last position it held is
+  // forgotten, whatever became of the format. With 5, 6 and a card that is
+  // not exFAT nothing about the collar or the card changed.
+  // 3 B on the wire at most; a status echo stays inside the 182 B read.
+  uint32  card_reformat_status = 25;
 }
 
 // ---- Magnetometer calibration report (CfgEchoPacket.mag_cal) ----

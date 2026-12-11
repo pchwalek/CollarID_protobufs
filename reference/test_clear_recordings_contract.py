@@ -28,7 +28,8 @@ STATUS = {"none": 0, "erased": 1, "error": 2, "no_card": 3, "running": 4, "busy"
 # The commands a collar runs over the Bluetooth tunnel only.
 TUNNEL_ONLY = {"CMD_FACTORY_RESET": 18, "CMD_BEACON_KEY_SET": 19, "CMD_MAG_CALIBRATE": 20,
                "CMD_MAG_CALIBRATE_ABORT": 21, "CMD_BEACON_KEY_CLEAR": 22,
-               "CMD_STORAGE_DRAIN": 31, "CMD_CLEAR_RECORDINGS": 32, "CMD_BENCH_WINDOWS": 33}
+               "CMD_STORAGE_DRAIN": 31, "CMD_CLEAR_RECORDINGS": 32, "CMD_BENCH_WINDOWS": 33,
+               "CMD_REFORMAT_CARD": 34}   # 34: 2026-12-11
 
 
 class ProtoContract(unittest.TestCase):
@@ -38,7 +39,9 @@ class ProtoContract(unittest.TestCase):
         self.assertEqual(cmds.get(COMMAND[0]), COMMAND[1])
         # old: self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 32")
         # 2026-12-07: CMD_BENCH_WINDOWS (33) came next, tunnel only too.
-        self.assertEqual(max(cmds.values()), 33, "the next free number was 33 (CMD_BENCH_WINDOWS)")
+        # old: self.assertEqual(max(cmds.values()), 33, "the next free number was 33 (CMD_BENCH_WINDOWS)")
+        # 2026-12-11: CMD_REFORMAT_CARD (34) came next, tunnel only too.
+        self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
         used = list(cmds.values())
         self.assertEqual(len(used), len(set(used)), "duplicate command number")
         for name, num in TUNNEL_ONLY.items():
@@ -50,7 +53,8 @@ class ProtoContract(unittest.TestCase):
             self.assertEqual(echo.get(name), want, name)
         nums = [n for _, n in echo.values()]
         self.assertEqual(len(nums), len(set(nums)), "duplicate echo field")
-        self.assertEqual(max(nums), 24, "rec_clear_removed is the echo's last field")
+        # old: self.assertEqual(max(nums), 24, "rec_clear_removed is the echo's last field")
+        self.assertEqual(max(nums), 25, "card_reformat_status (2026-12-11) is the echo's last field")
 
     def test_the_words_say_tunnel_only_and_what_each_status_is(self):
         dl = read("downlink.proto")
@@ -101,7 +105,8 @@ class GeneratedC(unittest.TestCase):
         h = read("downlink.pb.h")
         self.assertRegex(h, r"\bCOMMAND_TYPE_CMD_CLEAR_RECORDINGS = 32\b")
         # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_CLEAR_RECORDINGS", h)
-        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_BENCH_WINDOWS", h)   # 2026-12-07
+        # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_BENCH_WINDOWS", h)   # 2026-12-07
+        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD", h)   # 2026-12-11
         # An enum value more: no bound moves.
         # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
         self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")
@@ -113,8 +118,9 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"SINGULAR, UINT32,\s+rec_clear_status,\s+23\)")
         self.assertRegex(h, r"SINGULAR, UINT32,\s+rec_clear_removed,\s+24\)")
         # old: 537 / 1959 (two uint32 with two-byte tags: 14 B at nanopb's bound)
-        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+551\b")
-        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1973\b")
+        # old: 551 / 1973 (2026-12-11: card_reformat_status, one uint32 with a two-byte tag, 7 B at nanopb's bound)
+        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+558\b")
+        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1980\b")
 
     def test_swift(self):
         s = read("ble.pb.swift")

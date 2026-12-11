@@ -704,6 +704,32 @@ typedef struct cfg_echo_packet {
  clear_...: the Swift generator renames such a field.) */
     uint32_t rec_clear_status;
     uint32_t rec_clear_removed;
+    /* CMD_REFORMAT_CARD (downlink.proto, 34; 2026-12-11): what became of the
+ last one asked since the collar started. On the echo of the frame that
+ carried the command and, from then until the collar restarts, on every
+ echo that carries no fence_report, slot_report or names answer, so a
+ client reads the end of a long format with ble_query = 1.
+   0  (absent) never asked, or firmware that predates the command (fw
+      gate REFORMAT_CARD_MIN_FW_BUILD)
+   1  done: the card is formatted, the settings and the schedule are
+      written back, the collar is not engaged
+   2  the format failed: the card is as it was, or unreadable (the
+      collar's log names it). Also a card that is not exFAT, which the
+      collar does not format: that one is as it was
+   3  formatted, but the settings file could not be written: at the
+      next start the collar writes its stored radio settings and keys,
+      without the schedule
+   4  still working: ask again with ble_query = 1 about every 2 s
+   5  no card
+   6  not started, the card as it was: a recording was open (never the
+      case in a Bluetooth session)
+ With 1 and 3 everything that was on the card is gone, the GPS history
+ included. Once a format has started (1, 3, and 2 unless the card was
+ not exFAT) the collar is not engaged and the last position it held is
+ forgotten, whatever became of the format. With 5, 6 and a card that is
+ not exFAT nothing about the collar or the card changed.
+ 3 B on the wire at most; a status echo stays inside the 182 B read. */
+    uint32_t card_reformat_status;
 } cfg_echo_packet_t;
 
 typedef PB_BYTES_ARRAY_T(96) schedule_config_packet_cfg_downlink_t;
@@ -714,6 +740,13 @@ typedef struct schedule_config_packet {
     bool engaged;
     pb_size_t schedules_count;
     schedule_config_t schedules[5]; /* capped to 5 schedules in options */
+    /* 0 from the apps. 27: restart into the radio's DFU. 34 (2026-12-07, the
+ commissioning station only, collarID_thread bench_judge.h): this write is
+ the test schedule of a collar whose radio cannot send files; engaged, the
+ collar judges the test's recordings itself at its next magnet swipe and
+ reports in SystemStatePacket.hw_diag bits 9-12. Not kept on the card: any
+ other write, CMD_DISENGAGE, CMD_FACTORY_RESET or a power loss ends it, and
+ it lapses 6 h after the write. */
     uint32_t special_mode;
     /* ---- BLE config tunnel (fw 305+) ----
  Carries one serialized DownlinkPacket (downlink.proto) over the BLE
@@ -908,7 +941,13 @@ typedef struct system_state_packet {
  (validity). Bits 0-7 are mirrored into Deployment.errorFlags.flag on
  LoRaWAN uplinks; the microphone fault is NOT mirrored on bit 8 (that
  position is mortality there), it rides ErrorFlags bit 10. Absent on
- older firmware. */
+ older firmware.
+ Bits 9-12 (2026-12-07, collarID_thread bench_judge.h): the commissioning
+ test judged on the collar itself, for a radio that cannot send files.
+ 0 unless the collar judged at this start (special_mode 34 below):
+   9 judged, 10 fault: no sound take passed, 11 fault: the movement file
+   did not pass, 12 fault: no sound take or no movement file from the test.
+ Not parts: the apps read bits 0-8 only, and they never ride an uplink. */
     bool has_hw_diag;
     uint32_t hw_diag;
     /* Lost-mode beacon key status, read WITHOUT writing anything (fw gate:
@@ -1156,7 +1195,7 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_DEFAULT         {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_DEFAULT             {false, TIME_WINDOW_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, GPS_CONFIG_INIT_DEFAULT, false, MICROPHONE_CONFIG_INIT_DEFAULT, false, ACCELEROMETER_CONFIG_INIT_DEFAULT, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_DEFAULT, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_DEFAULT      {0, 0, {SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_DEFAULT, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}, 0, 0}
+#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0}
 #define MAG_CAL_REPORT_INIT_DEFAULT              {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_DEFAULT           {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_DEFAULT       {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1181,7 +1220,7 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_ZERO            {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_ZERO                {false, TIME_WINDOW_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, GPS_CONFIG_INIT_ZERO, false, MICROPHONE_CONFIG_INIT_ZERO, false, ACCELEROMETER_CONFIG_INIT_ZERO, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_ZERO, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_ZERO         {0, 0, {SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_ZERO, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}, 0, 0}
+#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0}
 #define MAG_CAL_REPORT_INIT_ZERO                 {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
 #define BEACON_KEY_REPORT_INIT_ZERO              {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_ZERO          {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
@@ -1316,6 +1355,7 @@ extern "C" {
 #define CFG_ECHO_PACKET_SCHED_NAMES_TAG          22
 #define CFG_ECHO_PACKET_REC_CLEAR_STATUS_TAG     23
 #define CFG_ECHO_PACKET_REC_CLEAR_REMOVED_TAG    24
+#define CFG_ECHO_PACKET_CARD_REFORMAT_STATUS_TAG 25
 #define SCHEDULE_CONFIG_PACKET_ENGAGED_TAG       1
 #define SCHEDULE_CONFIG_PACKET_SCHEDULES_TAG     2
 #define SCHEDULE_CONFIG_PACKET_SPECIAL_MODE_TAG  3
@@ -1572,7 +1612,8 @@ X(a, STATIC,   SINGULAR, UINT32,   names_status,     20) \
 X(a, STATIC,   SINGULAR, FIXED32,  sched_fp,         21) \
 X(a, STATIC,   SINGULAR, BYTES,    sched_names,      22) \
 X(a, STATIC,   SINGULAR, UINT32,   rec_clear_status,  23) \
-X(a, STATIC,   SINGULAR, UINT32,   rec_clear_removed,  24)
+X(a, STATIC,   SINGULAR, UINT32,   rec_clear_removed,  24) \
+X(a, STATIC,   SINGULAR, UINT32,   card_reformat_status,  25)
 #define CFG_ECHO_PACKET_CALLBACK NULL
 #define CFG_ECHO_PACKET_DEFAULT NULL
 #define cfg_echo_packet_t_beacon_key_MSGTYPE beacon_key_report_t
@@ -1744,7 +1785,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define BATTERY_PROTECTION_REPORT_SIZE           16
 #define BEACON_KEY_REPORT_SIZE                   38
 #define BOARD_IDENTITY_SIZE                      4
-#define CFG_ECHO_PACKET_SIZE                     551
+#define CFG_ECHO_PACKET_SIZE                     558
 #define GPS_CONFIG_SIZE                          44
 #define LOST_MODE_CONFIG_SIZE                    23
 #define LO_RA_CONFIG_SIZE                        41
@@ -1758,7 +1799,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define RADIO_CONFIG_PACKET_SIZE                 191
 #define RADIO_OTAA_SIZE                          56
 #define SAMPLING_CONFIG_SIZE                     8
-#define SCHEDULE_CONFIG_PACKET_SIZE              1973
+#define SCHEDULE_CONFIG_PACKET_SIZE              1980
 #define SCHEDULE_CONFIG_SIZE                     188
 #define SIMPLE_SENSOR_READING_SIZE               51
 #define SYSTEM_STATE_PACKET_SIZE                 240

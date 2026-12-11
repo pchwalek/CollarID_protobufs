@@ -42,6 +42,9 @@ PB_BIND(PARTICULATE_DATA, particulate_data_t, AUTO)
 PB_BIND(ERROR_FLAGS, error_flags_t, AUTO)
 
 
+PB_BIND(FIX_INVENTORY, fix_inventory_t, AUTO)
+
+
 PB_BIND(DEPLOYMENT, deployment_t, 2)
 
 
