@@ -3,7 +3,7 @@
 #define COLLARID_CONTRACTS_H
 
 #define CID_CONTRACTS_VERSION 1u
-#define CID_CONTRACTS_SHA256 "5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6"
+#define CID_CONTRACTS_SHA256 "e417fd3509a1838acba8170e3166af2c72bf28f210ed697718b49ee7580cc145"
 
 /* Bluetooth service and characteristics */
 #define CID_GATT_SERVICE "1a17b2cd-7314-493d-a4b5-32a2d53e6fd7"
@@ -75,7 +75,10 @@
 #define CID_ERROR_FLAG_NO_RELEASE_UNIT (1u << 16)   /* a release command reached the collar with no release unit checked in, so it was not queued (not a fault) */
 #define CID_ERROR_FLAG_SAVING_POWER (1u << 17)   /* the battery is low: the collar has stopped recording to stay findable, listening for a Spotter and checking in at most hourly (not a fault) */
 #define CID_ERROR_FLAG_LOW_BATTERY_SLEEP (1u << 18)   /* the collar's last report before its low-battery sleep; it sends nothing until the sun brings the battery above the resume level (not a fault) */
-#define CID_ERROR_FLAGS_FIRST_FREE 19u
+#define CID_ERROR_FLAG_LOST_MODE (1u << 19)   /* the collar is in lost mode, sending its lost-mode signal; direct-radio reports only (not a fault) */
+#define CID_ERROR_FLAG_FIND_MODE (1u << 20)   /* find mode is running; direct-radio reports only (not a fault) */
+#define CID_ERROR_FLAG_LOST_MODE_LATER (1u << 21)   /* lost mode is set to start later: on in the settings with its start time still ahead; never with lost_mode; direct-radio reports only (not a fault) */
+#define CID_ERROR_FLAGS_FIRST_FREE 22u
 
 /* CONFIG.CSV: X-macro lists, X("key") per key, in file order */
 #define CID_CONFIG_CSV_SCHEDULE_HEADER "parameter_name"

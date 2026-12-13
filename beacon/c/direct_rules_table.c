@@ -11,7 +11,7 @@
 typedef char dr_table_fits_bands[(6u <= DR_MAX_BANDS) ? 1 : -1];
 typedef char dr_table_fits_ids[(15u <= DR_REGION_MAX) ? 1 : -1];
 
-const char dr_contracts_sha256[65] = "5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6";
+const char dr_contracts_sha256[65] = "e417fd3509a1838acba8170e3166af2c72bf28f210ed697718b49ee7580cc145";
 const char dr_table_sha256[65] = "d4dcd845c5a71182658e8580401f6758d8bf9a81e41741fa68593ed36e06d559";
 
 /* 1 US915: United States, Canada, Mexico */

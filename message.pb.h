@@ -198,11 +198,12 @@ typedef struct particulate_data {
              battery_protection.h; Mk III units with the setting on). Not a
              fault: "Charging paused: too cold", so a winter collar whose
              battery falls on a sunny day does not read as a broken panel.
-             Rides every LoRaWAN uplink while it lasts. Bits 14, 15, 16, 17
-             and 18 are the only bits past a 2-byte varint: a frame that
-             carries one is a byte longer, and the firmware's
-             UplinkBudget_Fit measures every frame (a GPS fix fewer on a full
-             one, at worst).
+             Rides every LoRaWAN uplink while it lasts. Bits 14 to 21 are
+             the only bits past a 2-byte varint (19, 20 and 21 on
+             direct-radio reports only): a frame that carries one is a byte
+             longer (two for bit 21), and the firmware's UplinkBudget_Fit
+             and UplinkBudget_FitDirect measure every frame (a GPS fix fewer
+             on a full one, at worst).
    bit  16   NO_RELEASE_UNIT: a release command reached the collar (a
              LoRaWAN Drop Off, Arm or Disarm, or a detach zone firing) while
              no release unit had checked in with it
@@ -227,7 +228,23 @@ typedef struct particulate_data {
              sun brings the battery above the resume level. Set on that one
              report only: the next report without it means the collar is
              running again. Not a fault.
-   bits 19-31 free */
+   bit  19   LOST_MODE: the collar is in lost mode (lost_mode_enabled and
+             its activation time has passed): it sends its lost-mode signal
+             and no scheduled reports. Direct-radio reports only
+             (sendLoRa_pkt_deployment), never LoRaWAN, which lost mode
+             stops. Not a fault.
+   bit  20   FIND_MODE: find mode runs (CMD_FIND_MODE, RAM only, until its
+             minutes are up or CMD_LOST_MODE_OFF). Direct-radio reports
+             only. Not a fault.
+   bit  21   LOST_MODE_LATER: lost mode is on in the settings with its
+             activation time still ahead (or the clock not yet set), so the
+             collar runs its schedule until then. Never with bit 19.
+             Direct-radio reports only. Not a fault.
+             Bits 19-21 from firmware build LOST_FLAGS_MIN_FW_BUILD (718,
+             provisional: collarID_thread feat/spotter-field, checked again
+             at its merge); before it a report without them says nothing
+             about lost or find mode.
+   bits 22-31 free */
 typedef struct error_flags {
     uint32_t flag;
 } error_flags_t;

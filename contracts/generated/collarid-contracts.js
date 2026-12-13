@@ -70,7 +70,7 @@
     }
   },
   "error_flags": {
-    "first_free": 19,
+    "first_free": 22,
     "bits": [
       {
         "bit": 0,
@@ -166,6 +166,21 @@
         "bit": 18,
         "key": "low_battery_sleep",
         "what": "the collar's last report before its low-battery sleep; it sends nothing until the sun brings the battery above the resume level (not a fault)"
+      },
+      {
+        "bit": 19,
+        "key": "lost_mode",
+        "what": "the collar is in lost mode, sending its lost-mode signal; direct-radio reports only (not a fault)"
+      },
+      {
+        "bit": 20,
+        "key": "find_mode",
+        "what": "find mode is running; direct-radio reports only (not a fault)"
+      },
+      {
+        "bit": 21,
+        "key": "lost_mode_later",
+        "what": "lost mode is set to start later: on in the settings with its start time still ahead; never with lost_mode; direct-radio reports only (not a fault)"
       }
     ]
   },
@@ -1597,7 +1612,7 @@
     }
   }
 };
-  C.CONTRACTS_SHA256 = '5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6';
+  C.CONTRACTS_SHA256 = 'e417fd3509a1838acba8170e3166af2c72bf28f210ed697718b49ee7580cc145';
   C.DIRECT_REGIONS_SHA256 = 'd4dcd845c5a71182658e8580401f6758d8bf9a81e41741fa68593ed36e06d559';
   return Object.freeze(C);
 });

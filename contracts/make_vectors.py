@@ -143,11 +143,14 @@ def make():
 
     # ErrorFlags.flag
     # 1 << 16 is no_release_unit; 1 << 17 saving_power, 1 << 18 low_battery_sleep;
-    # 1 << 19 is the first free bit.
+    # 1 << 19 lost_mode, 1 << 20 find_mode, 1 << 21 lost_mode_later (2026-12-13, direct-radio reports only);
+    # 1 << 22 is the first free bit.
     # old: words = [..., 0x1FFFF, 1 << 17, 1 << 31]   (17 was the first free bit until 2026-11-18)
+    # old (2026-12-13, 19 was the first free bit): words = [..., (1 << 8) | (1 << 17), 0x7FFFF, 1 << 19, 1 << 31]
     words = [0, 0x80, 0x81, 0xFF, 1 << 8, (1 << 13) | (1 << 14), (1 << 10) | 0x80, (1 << 9) | (1 << 11) | (1 << 12),
              1 << 15, (1 << 14) | (1 << 15), 0x7FFF, 0xFFFF, 1 << 16, (1 << 15) | (1 << 16), 0x1FFFF, 1 << 17,
-             1 << 18, (1 << 17) | (1 << 18), (1 << 8) | (1 << 17), 0x7FFFF, 1 << 19, 1 << 31]
+             1 << 18, (1 << 17) | (1 << 18), (1 << 8) | (1 << 17), 0x7FFFF, 1 << 19, 1 << 20, 1 << 21,
+             (1 << 19) | (1 << 20), (1 << 20) | (1 << 21), 0x80 | (1 << 19), 0x3FFFFF, 1 << 22, 1 << 31]
     v["error_flags"] = [{"word": w, "keys": R.error_flag_keys(w)} for w in words]
 
     # Low-battery hibernation thresholds. "valid": the rails' rule on a pair of

@@ -34,8 +34,12 @@ ALLOCATED = {
     16: "NO_RELEASE_UNIT",
     17: "SAVING_POWER",
     18: "LOW_BATTERY_SLEEP",
+    19: "LOST_MODE",
+    20: "FIND_MODE",
+    21: "LOST_MODE_LATER",
 }
-FIRST_FREE = 19
+# old (until 2026-12-13): FIRST_FREE = 19
+FIRST_FREE = 22
 # Bits allowed past the 2-byte budget: bit 14 rides only frames of a boot
 # without its card, which carry no sensor blocks; bit 15 rides only while a
 # Mk III collar's charger is held off for the cold (2026-10-18); bit 16 rides
@@ -44,8 +48,12 @@ FIRST_FREE = 19
 # collar saves power, recording nothing, and bit 18 only its last report before
 # a low-battery sleep (2026-11-18). The firmware's UplinkBudget_Fit measures
 # every frame (one byte more costs a GPS fix at worst).
+# Bits 19, 20 and 21 (lost mode, find mode, lost mode set for later; 2026-12-13)
+# ride direct-radio reports only, never LoRaWAN, whose 5 B this budget is; the
+# firmware's UplinkBudget_FitDirect measures every direct frame.
 # old: OVER_BUDGET_OK = {14, 15, 16}
-OVER_BUDGET_OK = {14, 15, 16, 17, 18}
+# old (until 2026-12-13): OVER_BUDGET_OK = {14, 15, 16, 17, 18}
+OVER_BUDGET_OK = {14, 15, 16, 17, 18, 19, 20, 21}
 
 # ble.proto BeaconKeyState: the Bluetooth echo's view of the same condition.
 BEACON_KEY_STATE_FALLBACK = 2
@@ -145,8 +153,23 @@ class SizeBudget(unittest.TestCase):
             over = len(deployment_error_flags(1 << b)) > ERROR_FLAGS_BUDGET
             self.assertEqual(over, b in OVER_BUDGET_OK, b)
         # old: self.assertIn("Bits 14, 15 and 16 are the only bits past a 2-byte varint",
-        self.assertIn("Bits 14, 15, 16, 17 and 18 are the only bits past a 2-byte varint",
+        # old (until 2026-12-13): self.assertIn("Bits 14, 15, 16, 17 and 18 are the only bits past a 2-byte varint",
+        self.assertIn("Bits 14 to 21 are the only bits past a 2-byte varint",
                       " ".join(ln.strip() for ln in proto_ledger()))
+
+    def test_lost_and_find_bits_ride_direct_reports_only(self):
+        """Bits 19-21 (2026-12-13) say lost mode, find mode and lost mode set
+        for later; each is stated as direct-radio only, 19 and 21 never
+        together, and the firmware gate is named."""
+        text = " ".join(ln.strip() for ln in proto_ledger())
+        for name in ("LOST_MODE:", "FIND_MODE:", "LOST_MODE_LATER:"):
+            seg = text.split(name, 1)[1].split("bit  ", 1)[0]   # up to the next ledger line
+            self.assertIn("Direct-radio reports only", seg, name)
+        self.assertIn("never LoRaWAN", text.split("LOST_MODE:", 1)[1])
+        self.assertIn("Never with bit 19", text)
+        self.assertIn("LOST_FLAGS_MIN_FW_BUILD", text)
+        self.assertEqual(len(deployment_error_flags(1 << 20)), ERROR_FLAGS_BUDGET + 1)
+        self.assertEqual(len(deployment_error_flags(1 << 21)), ERROR_FLAGS_BUDGET + 2)
 
     def test_budget_is_stated_where_the_uplink_budget_is(self):
         self.assertIn("errorFlags %d" % ERROR_FLAGS_BUDGET, read("reference/GPS_BLOCK_V1.md"))
