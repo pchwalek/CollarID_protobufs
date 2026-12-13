@@ -252,7 +252,11 @@ def _strtol(text):
     sign, then digits. None when it reads nothing (end == text)."""
     if text is None:
         return None
-    m = re.match(r"\s*([+-]?\d+)", str(text))
+    # ASCII only: C isspace and isdigit (the "C" locale) know no other
+    # spaces or digits, so a no-break space or an Arabic-Indic digit reads
+    # as nothing there, and must here too.
+    # old: m = re.match(r"\s*([+-]?\d+)", str(text))
+    m = re.match(r"\s*([+-]?\d+)", str(text), re.ASCII)
     return int(m.group(1)) if m else None
 
 
@@ -358,6 +362,63 @@ def saving_gps_refresh_wait_s(failures):
         if w >= BATT["saving_gps_refresh_max_s"]:
             return BATT["saving_gps_refresh_max_s"]
     return min(w, BATT["saving_gps_refresh_max_s"])
+
+# ── Satellite reports (2026-12-12) ────────────────────────────────────────
+#
+# collarID_thread docs/DESIGN_hubble_productization.md section 4: six global
+# CONFIG.CSV keys after battery_saving_band_pct. A missing row is its default,
+# so a file written before them means reports off. The file alone never makes
+# a collar send (it also needs its key and a valid plan, neither in the file).
+
+HUB = SPEC.get("hubble", {})
+
+HUBBLE_KEYS = ("hubble_enabled", "hubble_passes", "hubble_min_elevation_deg",
+               "hubble_tries", "hubble_payload_bytes", "hubble_battery_floor_pct")
+
+
+_C_SPACE = " \t\r\n\f\v"   # what C isspace strips (config_file_parser.cpp trim)
+
+
+def _word(text):
+    # old: return None if text is None else str(text).strip().lower()
+    return None if text is None else str(text).strip(_C_SPACE).lower()
+
+
+def hubble_from_csv(rows):
+    """The six settings a CONFIG.CSV gives. rows: {key: text}, a key absent
+    or None = the row is missing. Answers {key: value} in HUBBLE_KEYS order,
+    every value one a writer may write back: enabled 0/1, passes a word of
+    HUB["passes"], payload one of HUB["payload_bytes"], the numbers held to
+    their ranges (a floor of 0 stays 0, the default)."""
+    rows = rows or {}
+    w = _word(rows.get("hubble_enabled"))
+    en = 1 if w in ("1", "on", "yes") else 0 if w in ("0", "off", "no") else HUB["enabled_default"]
+    w = _word(rows.get("hubble_passes"))
+    passes = w if w in HUB["passes"] else HUB["passes_default"]
+    e = _strtol(rows.get("hubble_min_elevation_deg"))
+    elev = (HUB["min_elevation_default_deg"] if e is None
+            else min(HUB["min_elevation_max_deg"], max(HUB["min_elevation_min_deg"], e)))
+    t = _strtol(rows.get("hubble_tries"))
+    tries = HUB["tries_default"] if t is None else min(HUB["tries_max"], max(0, t))
+    b = _strtol(rows.get("hubble_payload_bytes"))
+    payload = b if b in HUB["payload_bytes"] else HUB["payload_default_bytes"]
+    f = _strtol(rows.get("hubble_battery_floor_pct"))
+    floor = (0 if f is None or f <= 0
+             else min(HUB["battery_floor_max_pct"], max(HUB["battery_floor_min_pct"], f)))
+    return {"hubble_enabled": en, "hubble_passes": passes, "hubble_min_elevation_deg": elev,
+            "hubble_tries": tries, "hubble_payload_bytes": payload, "hubble_battery_floor_pct": floor}
+
+
+def hubble_floor_pct(floor, hibernate, band):
+    """The charge below which the collar runs no session: floor (0 = the
+    default), held to its range, raised to at least hibernate + band +
+    battery_floor_margin_pct so a session never pushes the collar into its
+    saving stage or its low-battery sleep."""
+    f = HUB["battery_floor_default_pct"] if not floor or floor <= 0 else floor
+    f = min(HUB["battery_floor_max_pct"], max(HUB["battery_floor_min_pct"], f))
+    return max(f, hibernate + band + HUB["battery_floor_margin_pct"])
+
+
 
 # ── Direct-radio regions (2026-11-17) ─────────────────────────────────────
 #

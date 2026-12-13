@@ -206,6 +206,114 @@ class SavingPower(unittest.TestCase):
         g = R.SPEC["config_csv"]["keys"]["global"]
         self.assertEqual(g[g.index("battery_resume_pct") + 1], "battery_saving_band_pct")
 
+class Hubble(unittest.TestCase):
+    """Satellite reports (2026-12-12, collarID_thread
+    docs/DESIGN_hubble_productization.md section 4): six global CONFIG.CSV
+    keys after the saving band, written on every collar, a missing row its
+    default (reports off), every reading one a writer may write back."""
+
+    def test_the_keys_follow_the_saving_band_in_order(self):
+        g = R.SPEC["config_csv"]["keys"]["global"]
+        i = g.index("battery_saving_band_pct")
+        self.assertEqual(tuple(g[i + 1:i + 7]), R.HUBBLE_KEYS)
+        self.assertEqual(g[i + 7], "lorawan_activation_type")
+        self.assertEqual(len(g), len(set(g)))
+
+    def test_they_are_unconditional_and_every_writer_s(self):
+        cfg = R.SPEC["config_csv"]
+        for key in R.HUBBLE_KEYS:
+            self.assertNotIn(key, cfg["conditional"])
+            self.assertNotIn(key, cfg["firmware_only"])
+
+    def test_no_secret_is_a_key(self):
+        g = R.SPEC["config_csv"]["keys"]["global"]
+        for key in g:
+            if key.startswith("hubble_"):
+                self.assertIn(key, R.HUBBLE_KEYS)
+                for word in ("key", "token", "plan", "element", "tle"):
+                    self.assertNotIn(word, key.split("_"))
+
+    def test_a_file_without_them_is_reports_off_at_the_defaults(self):
+        H = R.SPEC["hubble"]
+        self.assertEqual(R.hubble_from_csv({}), {
+            "hubble_enabled": 0, "hubble_passes": "every", "hubble_min_elevation_deg": 45,
+            "hubble_tries": 0, "hubble_payload_bytes": 13, "hubble_battery_floor_pct": 0})
+        self.assertEqual(H["enabled_default"], 0)
+        self.assertEqual(R.hubble_from_csv(None), R.hubble_from_csv({}))
+
+    def test_every_reading_reads_back_unchanged(self):
+        """What hubble_from_csv answers, written as text, reads the same: a
+        writer that writes back what it read never drifts."""
+        H = R.SPEC["hubble"]
+        texts = [None, "", "x", "-1", "0", "1", "2", "9", "13", "14", "15", "16", "17", "29", "30",
+                 "45", "80", "81", "90", "91", "on", "off", "yes", "no", "every", "best", " 7", "99999"]
+        for t in texts:
+            got = R.hubble_from_csv({k: t for k in R.HUBBLE_KEYS})
+            again = R.hubble_from_csv({k: str(v) for k, v in got.items()})
+            self.assertEqual(got, again, t)
+            self.assertIn(got["hubble_enabled"], (0, 1))
+            self.assertIn(got["hubble_passes"], H["passes"])
+            self.assertIn(got["hubble_payload_bytes"], H["payload_bytes"])
+            self.assertTrue(H["min_elevation_min_deg"] <= got["hubble_min_elevation_deg"]
+                            <= H["min_elevation_max_deg"])
+            self.assertTrue(0 <= got["hubble_tries"] <= H["tries_max"])
+            f = got["hubble_battery_floor_pct"]
+            self.assertTrue(f == 0 or H["battery_floor_min_pct"] <= f <= H["battery_floor_max_pct"])
+
+    def test_the_floor_clears_the_saving_stage(self):
+        B, H = R.SPEC["battery_thresholds"], R.SPEC["hubble"]
+        self.assertEqual(R.hubble_floor_pct(0, B["hibernate_default"], B["saving_band_default"]),
+                         H["battery_floor_default_pct"])
+        for hib in range(B["hibernate_min"], B["hibernate_max"] + 1):
+            for band in range(B["saving_band_min"], B["saving_band_max"] + 1):
+                for floor in [0] + list(range(H["battery_floor_min_pct"], H["battery_floor_max_pct"] + 1)):
+                    got = R.hubble_floor_pct(floor, hib, band)
+                    self.assertGreaterEqual(got, hib + band + H["battery_floor_margin_pct"])
+                    self.assertLessEqual(got, H["battery_floor_max_pct"])
+                    self.assertGreaterEqual(got, floor or H["battery_floor_default_pct"])
+
+    def test_the_generated_header_carries_them(self):
+        with open(os.path.join(generate.OUT, "collarid_contracts.h")) as fh:
+            h = fh.read()
+        for key in R.HUBBLE_KEYS:
+            self.assertIn('X("%s")' % key, h)
+        self.assertIn("#define CID_HUB_MIN_ELEVATION_DEFAULT_DEG 45u", h)
+        self.assertIn("#define CID_HUB_PASSES_DEFAULT 0u", h)
+        self.assertIn('#define CID_HUB_PASSES_BEST_WORD "best"', h)
+        self.assertIn("#define CID_HUB_BATTERY_FLOOR_DEFAULT_PCT 30u", h)
+        self.assertEqual(R.SPEC["hubble"]["payload_bytes"], [13, 9])
+        self.assertIn("#define CID_HUB_PAYLOAD_FULL_BYTES 13u", h)
+        self.assertIn("#define CID_HUB_PAYLOAD_SHORT_BYTES 9u", h)
+
+    def test_text_is_read_as_c_reads_it(self):
+        """ASCII only, as C isspace/strtol in the "C" locale: a no-break space
+        is not stripped, an Arabic-Indic digit is no digit, "01" is not "1"."""
+        got = R.hubble_from_csv({"hubble_enabled": "\u00a0on",
+                                 "hubble_min_elevation_deg": "\u0666\u0660"})
+        self.assertEqual(got["hubble_enabled"], 0)
+        self.assertEqual(got["hubble_min_elevation_deg"], 45)
+        self.assertEqual(R.hubble_from_csv({"hubble_enabled": "01"})["hubble_enabled"], 0)
+        self.assertEqual(R.hubble_from_csv({"hubble_enabled": " 1 "})["hubble_enabled"], 1)
+        self.assertEqual(R.hubble_from_csv({"hubble_enabled": "\x1con"})["hubble_enabled"], 0)
+        self.assertEqual(R.battery_thresholds_from_csv("\u0662\u0660", None),
+                         R.battery_thresholds_from_csv(None, None))
+        self.assertEqual(R.saving_band_from_csv("\u0663"), R.BATT["saving_band_default"])
+
+    def test_floor_vectors_pinned(self):
+        for (f, h, b), want in (((5, 10, 5), 20), ((10, 5, 0), 15), ((90, 10, 5), 80)):
+            self.assertEqual(R.hubble_floor_pct(f, h, b), want)
+
+    def test_the_vectors_are_the_reference_s(self):
+        with open(make_vectors.OUT) as fh:
+            v = json.load(fh)
+        self.assertGreaterEqual(len(v["hubble_from_csv"]), 10)
+        for c in v["hubble_from_csv"]:
+            self.assertEqual(R.hubble_from_csv(c["rows"]), c["want"])
+        for c in v["hubble_floor_pct"]:
+            self.assertEqual(R.hubble_floor_pct(c["floor"], c["hibernate"], c["band"]), c["floor_pct"])
+
+
+
 class LoRaWake(unittest.TestCase):
     """LoRa wake (2026-11-13): three CONFIG.CSV keys. The region and the
     long-range setting follow the direct radio's other global keys; the
@@ -257,7 +365,8 @@ class LoRaWake(unittest.TestCase):
         # old: self.assertEqual((len(g), len(sched)), (45, 41))   (before battery_saving_band_pct, 2026-11-18)
         # old: self.assertEqual((len(g), len(sched)), (46, 41))   (before the schedule zone, 2026-11-23)
         # old: self.assertEqual((len(g), len(sched)), (48, 41))   (before the names rows and yearly, 2026-11-28)
-        self.assertEqual((len(g), len(sched)), (55, 42))
+        # old: self.assertEqual((len(g), len(sched)), (55, 42))   (before the satellite keys, 2026-12-12)
+        self.assertEqual((len(g), len(sched)), (61, 42))
 
 
 

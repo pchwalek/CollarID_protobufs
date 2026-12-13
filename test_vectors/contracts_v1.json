@@ -1,6 +1,6 @@
 {
  "version": 1,
- "contracts_sha256": "ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad",
+ "contracts_sha256": "5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6",
  "about": "Made by contracts/make_vectors.py from contracts/reference.py. Do not edit by hand.",
  "special_mode": [
   {
@@ -2192,6 +2192,297 @@
   {
    "failures": 10,
    "wait_s": 86400
+  }
+ ],
+ "hubble_from_csv": [
+  {
+   "rows": {},
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "1",
+    "hubble_passes": "best",
+    "hubble_min_elevation_deg": "60",
+    "hubble_tries": "8",
+    "hubble_payload_bytes": "9",
+    "hubble_battery_floor_pct": "40"
+   },
+   "want": {
+    "hubble_enabled": 1,
+    "hubble_passes": "best",
+    "hubble_min_elevation_deg": 60,
+    "hubble_tries": 8,
+    "hubble_payload_bytes": 9,
+    "hubble_battery_floor_pct": 40
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "0",
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": "45",
+    "hubble_tries": "0",
+    "hubble_payload_bytes": "13",
+    "hubble_battery_floor_pct": "0"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": " on",
+    "hubble_passes": "BEST ",
+    "hubble_min_elevation_deg": " 30",
+    "hubble_tries": "16",
+    "hubble_payload_bytes": "13 ",
+    "hubble_battery_floor_pct": "15"
+   },
+   "want": {
+    "hubble_enabled": 1,
+    "hubble_passes": "best",
+    "hubble_min_elevation_deg": 30,
+    "hubble_tries": 16,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 15
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "YES",
+    "hubble_passes": "Every",
+    "hubble_min_elevation_deg": "90",
+    "hubble_tries": "1",
+    "hubble_payload_bytes": "9",
+    "hubble_battery_floor_pct": "80"
+   },
+   "want": {
+    "hubble_enabled": 1,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 90,
+    "hubble_tries": 1,
+    "hubble_payload_bytes": 9,
+    "hubble_battery_floor_pct": 80
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "off",
+    "hubble_passes": "some",
+    "hubble_min_elevation_deg": "29",
+    "hubble_tries": "17",
+    "hubble_payload_bytes": "10",
+    "hubble_battery_floor_pct": "14"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 30,
+    "hubble_tries": 16,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 15
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "no",
+    "hubble_passes": "",
+    "hubble_min_elevation_deg": "91",
+    "hubble_tries": "-3",
+    "hubble_payload_bytes": "0",
+    "hubble_battery_floor_pct": "81"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 90,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 80
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "2",
+    "hubble_passes": null,
+    "hubble_min_elevation_deg": "abc",
+    "hubble_tries": "x",
+    "hubble_payload_bytes": "",
+    "hubble_battery_floor_pct": "-5"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "",
+    "hubble_min_elevation_deg": "50.5",
+    "hubble_tries": "+4",
+    "hubble_payload_bytes": "9.0",
+    "hubble_battery_floor_pct": "99999999999999999999"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 50,
+    "hubble_tries": 4,
+    "hubble_payload_bytes": 9,
+    "hubble_battery_floor_pct": 80
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "true",
+    "hubble_min_elevation_deg": "-45",
+    "hubble_tries": "99999999999999999999"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 30,
+    "hubble_tries": 16,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": " on",
+    "hubble_min_elevation_deg": "٦٠"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": "01"
+   },
+   "want": {
+    "hubble_enabled": 0,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  },
+  {
+   "rows": {
+    "hubble_enabled": " 1 "
+   },
+   "want": {
+    "hubble_enabled": 1,
+    "hubble_passes": "every",
+    "hubble_min_elevation_deg": 45,
+    "hubble_tries": 0,
+    "hubble_payload_bytes": 13,
+    "hubble_battery_floor_pct": 0
+   }
+  }
+ ],
+ "hubble_floor_pct": [
+  {
+   "floor": 0,
+   "hibernate": 10,
+   "band": 5,
+   "floor_pct": 30
+  },
+  {
+   "floor": 0,
+   "hibernate": 25,
+   "band": 5,
+   "floor_pct": 35
+  },
+  {
+   "floor": 0,
+   "hibernate": 40,
+   "band": 15,
+   "floor_pct": 60
+  },
+  {
+   "floor": 15,
+   "hibernate": 5,
+   "band": 0,
+   "floor_pct": 15
+  },
+  {
+   "floor": 15,
+   "hibernate": 10,
+   "band": 5,
+   "floor_pct": 20
+  },
+  {
+   "floor": 40,
+   "hibernate": 10,
+   "band": 5,
+   "floor_pct": 40
+  },
+  {
+   "floor": 80,
+   "hibernate": 40,
+   "band": 15,
+   "floor_pct": 80
+  },
+  {
+   "floor": 50,
+   "hibernate": 40,
+   "band": 15,
+   "floor_pct": 60
+  },
+  {
+   "floor": 20,
+   "hibernate": 10,
+   "band": 0,
+   "floor_pct": 20
+  },
+  {
+   "floor": 30,
+   "hibernate": 20,
+   "band": 5,
+   "floor_pct": 30
+  },
+  {
+   "floor": 5,
+   "hibernate": 10,
+   "band": 5,
+   "floor_pct": 20
+  },
+  {
+   "floor": 10,
+   "hibernate": 5,
+   "band": 0,
+   "floor_pct": 15
+  },
+  {
+   "floor": 90,
+   "hibernate": 10,
+   "band": 5,
+   "floor_pct": 80
   }
  ],
  "zone_valid": [

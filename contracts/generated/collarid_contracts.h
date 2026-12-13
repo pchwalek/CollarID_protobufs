@@ -3,7 +3,7 @@
 #define COLLARID_CONTRACTS_H
 
 #define CID_CONTRACTS_VERSION 1u
-#define CID_CONTRACTS_SHA256 "ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad"
+#define CID_CONTRACTS_SHA256 "5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6"
 
 /* Bluetooth service and characteristics */
 #define CID_GATT_SERVICE "1a17b2cd-7314-493d-a4b5-32a2d53e6fd7"
@@ -98,6 +98,12 @@
     X("battery_hibernate_pct") \
     X("battery_resume_pct") \
     X("battery_saving_band_pct") \
+    X("hubble_enabled") \
+    X("hubble_passes") \
+    X("hubble_min_elevation_deg") \
+    X("hubble_tries") \
+    X("hubble_payload_bytes") \
+    X("hubble_battery_floor_pct") \
     X("lorawan_activation_type") \
     X("lorawan_region") \
     X("lorawan_tx_only_on_new_gps_fix") \
@@ -137,7 +143,7 @@
     X("lorawan_f_nwk_s_int_key") \
     X("lorawan_s_nwk_s_int_key") \
 
-#define CID_CONFIG_CSV_GLOBAL_COUNT 55u
+#define CID_CONFIG_CSV_GLOBAL_COUNT 61u
 #define CID_CONFIG_CSV_SCHEDULE_KEYS(X) \
     X("start_hour") \
     X("end_hour") \
@@ -224,6 +230,29 @@
 #define CID_BATT_SAVING_CHECKIN_MIN_S 3600u
 #define CID_BATT_SAVING_GPS_REFRESH_S 14400u
 #define CID_BATT_SAVING_GPS_REFRESH_MAX_S 86400u
+
+/* Satellite reports (2026-12-12): the CONFIG.CSV keys' defaults and ranges;
+ * CID_HUB_PASSES_<WORD> is the word's index (the order of hubble.passes). */
+#define CID_HUB_ENABLED_DEFAULT 0u
+#define CID_HUB_PASSES_EVERY 0u
+#define CID_HUB_PASSES_EVERY_WORD "every"
+#define CID_HUB_PASSES_BEST 1u
+#define CID_HUB_PASSES_BEST_WORD "best"
+#define CID_HUB_PASSES_DEFAULT 0u
+#define CID_HUB_MIN_ELEVATION_DEFAULT_DEG 45u
+#define CID_HUB_MIN_ELEVATION_MIN_DEG 30u
+#define CID_HUB_MIN_ELEVATION_MAX_DEG 90u
+#define CID_HUB_TRIES_DEFAULT 0u
+#define CID_HUB_TRIES_MAX 16u
+#define CID_HUB_PAYLOAD_FULL_BYTES 13u
+#define CID_HUB_PAYLOAD_SHORT_BYTES 9u
+#define CID_HUB_PAYLOAD_BYTES_0 13u   /* old name */
+#define CID_HUB_PAYLOAD_BYTES_1 9u   /* old name */
+#define CID_HUB_PAYLOAD_DEFAULT_BYTES 13u
+#define CID_HUB_BATTERY_FLOOR_DEFAULT_PCT 30u
+#define CID_HUB_BATTERY_FLOOR_MIN_PCT 15u
+#define CID_HUB_BATTERY_FLOOR_MAX_PCT 80u
+#define CID_HUB_BATTERY_FLOOR_MARGIN_PCT 5u
 
 /* Schedule zone (2026-11-23): standard offset range in quarter hours, and the
  * clock-change rules as X(id, save_qh, start month, week, weekday, minute, basis,

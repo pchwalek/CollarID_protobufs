@@ -197,6 +197,42 @@ def make():
     v["saving_gps_refresh_wait_s"] = [{"failures": n, "wait_s": R.saving_gps_refresh_wait_s(n)}
                                       for n in (0, 1, 2, 3, 4, 10)]
 
+    # Satellite reports (2026-12-12). "hubble_from_csv": the six settings a
+    # CONFIG.CSV's rows give ({} = none of the rows, null = that row missing);
+    # "hubble_floor_pct": the charge below which no session runs, from the
+    # stored floor and the battery levels.
+    hrows = [
+        {},
+        {"hubble_enabled": "1", "hubble_passes": "best", "hubble_min_elevation_deg": "60",
+         "hubble_tries": "8", "hubble_payload_bytes": "9", "hubble_battery_floor_pct": "40"},
+        {"hubble_enabled": "0", "hubble_passes": "every", "hubble_min_elevation_deg": "45",
+         "hubble_tries": "0", "hubble_payload_bytes": "13", "hubble_battery_floor_pct": "0"},
+        {"hubble_enabled": " on", "hubble_passes": "BEST ", "hubble_min_elevation_deg": " 30",
+         "hubble_tries": "16", "hubble_payload_bytes": "13 ", "hubble_battery_floor_pct": "15"},
+        {"hubble_enabled": "YES", "hubble_passes": "Every", "hubble_min_elevation_deg": "90",
+         "hubble_tries": "1", "hubble_payload_bytes": "9", "hubble_battery_floor_pct": "80"},
+        {"hubble_enabled": "off", "hubble_passes": "some", "hubble_min_elevation_deg": "29",
+         "hubble_tries": "17", "hubble_payload_bytes": "10", "hubble_battery_floor_pct": "14"},
+        {"hubble_enabled": "no", "hubble_passes": "", "hubble_min_elevation_deg": "91",
+         "hubble_tries": "-3", "hubble_payload_bytes": "0", "hubble_battery_floor_pct": "81"},
+        {"hubble_enabled": "2", "hubble_passes": None, "hubble_min_elevation_deg": "abc",
+         "hubble_tries": "x", "hubble_payload_bytes": "", "hubble_battery_floor_pct": "-5"},
+        {"hubble_enabled": "", "hubble_min_elevation_deg": "50.5", "hubble_tries": "+4",
+         "hubble_payload_bytes": "9.0", "hubble_battery_floor_pct": "99999999999999999999"},
+        {"hubble_enabled": "true", "hubble_min_elevation_deg": "-45", "hubble_tries": "99999999999999999999"},
+        # Read as C reads it (ASCII only): a no-break space is not stripped
+        # (0, the default), Arabic-Indic digits are no number (45), "01" is
+        # not "1" (0), spaces around "1" are (1).
+        {"hubble_enabled": "\u00a0on", "hubble_min_elevation_deg": "\u0666\u0660"},
+        {"hubble_enabled": "01"},
+        {"hubble_enabled": " 1 "},
+    ]
+    v["hubble_from_csv"] = [{"rows": r, "want": R.hubble_from_csv(r)} for r in hrows]
+    v["hubble_floor_pct"] = [{"floor": f, "hibernate": h, "band": b, "floor_pct": R.hubble_floor_pct(f, h, b)}
+                             for f, h, b in ((0, 10, 5), (0, 25, 5), (0, 40, 15), (15, 5, 0), (15, 10, 5),
+                                             (40, 10, 5), (80, 40, 15), (50, 40, 15), (20, 10, 0), (30, 20, 5),
+                                             (5, 10, 5), (10, 5, 0), (90, 10, 5))]
+
     # Schedule zone (2026-11-23). "zone_valid": the rails' rule; "zone_from_csv":
     # the two CONFIG.CSV rows read (null = missing); "zone_offset": for each zone
     # of the list, every clock change 2026-2030 one second before, on and one

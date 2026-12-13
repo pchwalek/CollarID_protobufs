@@ -105,6 +105,30 @@ def c_header(spec):
         L += ["", "/* Low-battery hibernation thresholds, whole percent */"]
         for k, v in bt.items():
             L.append(f"#define CID_BATT_{_ident(k)} {v}u")
+    hub = spec.get("hubble")
+    if isinstance(hub, dict):
+        L += ["", "/* Satellite reports (2026-12-12): the CONFIG.CSV keys' defaults and ranges;",
+              " * CID_HUB_PASSES_<WORD> is the word's index (the order of hubble.passes). */"]
+        for k, v in hub.items():
+            if k == "passes":
+                for i, w in enumerate(v):
+                    L.append(f'#define CID_HUB_PASSES_{_ident(w)} {i}u')
+                    L.append(f'#define CID_HUB_PASSES_{_ident(w)}_WORD "{w}"')
+            elif k == "passes_default":
+                L.append(f"#define CID_HUB_PASSES_DEFAULT {hub['passes'].index(v)}u")
+            elif k == "payload_bytes":
+                # The two sizes by what they are (hubble.payload_bytes is
+                # [full, short]: 13 then 9). The _0/_1 names stay until no
+                # reader uses them; old: only the _0/_1 lines below.
+                L.append(f"#define CID_HUB_PAYLOAD_FULL_BYTES {v[0]}u")
+                L.append(f"#define CID_HUB_PAYLOAD_SHORT_BYTES {v[1]}u")
+                for i, x in enumerate(v):
+                    L.append(f"#define CID_HUB_{_ident(k)}_{i} {x}u   /* old name */")
+            elif isinstance(v, list):
+                for i, x in enumerate(v):
+                    L.append(f"#define CID_HUB_{_ident(k)}_{i} {x}u")
+            else:
+                L.append(f"#define CID_HUB_{_ident(k)} {v}u")
     z = spec.get("schedule_zone")
     if isinstance(z, dict):
         L += ["", "/* Schedule zone (2026-11-23): standard offset range in quarter hours, and the",

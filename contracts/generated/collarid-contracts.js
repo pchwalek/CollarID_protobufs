@@ -191,6 +191,12 @@
         "battery_hibernate_pct",
         "battery_resume_pct",
         "battery_saving_band_pct",
+        "hubble_enabled",
+        "hubble_passes",
+        "hubble_min_elevation_deg",
+        "hubble_tries",
+        "hubble_payload_bytes",
+        "hubble_battery_floor_pct",
         "lorawan_activation_type",
         "lorawan_region",
         "lorawan_tx_only_on_new_gps_fix",
@@ -316,6 +322,28 @@
     "saving_checkin_min_s": 3600,
     "saving_gps_refresh_s": 14400,
     "saving_gps_refresh_max_s": 86400
+  },
+  "hubble": {
+    "enabled_default": 0,
+    "passes": [
+      "every",
+      "best"
+    ],
+    "passes_default": "every",
+    "min_elevation_default_deg": 45,
+    "min_elevation_min_deg": 30,
+    "min_elevation_max_deg": 90,
+    "tries_default": 0,
+    "tries_max": 16,
+    "payload_bytes": [
+      13,
+      9
+    ],
+    "payload_default_bytes": 13,
+    "battery_floor_default_pct": 30,
+    "battery_floor_min_pct": 15,
+    "battery_floor_max_pct": 80,
+    "battery_floor_margin_pct": 5
   },
   "schedule_zone": {
     "std_qh_min": -48,
@@ -1569,7 +1597,7 @@
     }
   }
 };
-  C.CONTRACTS_SHA256 = 'ad9c418a216b2aeb78f95b6d9663b0e51c321ca033b8712d232c8272967192ad';
+  C.CONTRACTS_SHA256 = '5b380e7a908bd26a8fdbef2463323cb6453134d4b491e428e4f840eba1fe4ff6';
   C.DIRECT_REGIONS_SHA256 = 'd4dcd845c5a71182658e8580401f6758d8bf9a81e41741fa68593ed36e06d559';
   return Object.freeze(C);
 });
