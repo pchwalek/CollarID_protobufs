@@ -357,6 +357,39 @@ two go first, and the positions always go last. nanopb bounds that moved:
 `reference/test_spotter_field_contract.py` pins the numbers, the words, the
 generated C, Python and Swift, and the bytes of both sections.
 
+## Hubble session (`BEACON_KEY_SLOT_HUBBLE`, `CMD_HUBBLE_ELEMENTS`)
+
+For the satellite and terrestrial Hubble uplink on the nRF54L15 radio
+(2026-12-12, collarID_thread `docs/DESIGN_hubble_radio_session.md`; built,
+not yet on a collar).
+
+- The key: `CMD_BEACON_KEY_SET` with slot `BEACON_KEY_SLOT_HUBBLE` (3) and the
+  collar's 32 B AES-256 key in `BeaconKeySet.hubble_key` (field 5; `key`,
+  field 3, is left empty). Over the BLE config tunnel only, and only to a
+  collar whose radio reports the Hubble session. `hubble_key` is `max_size:32`
+  and NOT `fixed_length`: nanopb always encodes a fixed-length field, which
+  would add 34 B to every key set a nanopb sender builds; the collar refuses
+  any length but 32. `CMD_BEACON_KEY_CLEAR` with slot 3 clears it.
+- The answer, on the echo only (never the status packet):
+  `BeaconKeyReport.hubble_gen` (9) and `.hubble_kcv` (10, 3 B,
+  `SHA-256("CollarID HK KCV" || key)[0..2]`).
+- The satellite elements: `CMD_HUBBLE_ELEMENTS` (35; 34 until 2026-12-13, when `CMD_REFORMAT_CARD` took it on main) with one record in
+  `DownlinkPacket.hubble_elements` (field 21, at most 22 B; 27 B frame
+  without the epoch, inside the 33 B US915 RX2 floor). A set is a PLANE
+  (21 B), one SAT per satellite (15 B) and a COMMIT (6 B, CRC-32 over the
+  PLANE and SATs); the layouts are in `downlink.proto`. Public: any carrier.
+
+- The settings (2026-12-15): `ConfigSystem.hubble` (8, `HubbleSettings`)
+  changes the fields it names at COMMIT; a value out of range refuses the
+  transaction (rule 17). Read back over Bluetooth in
+  `CfgEchoPacket.sat_settings` (30, `SatelliteSettings`, the whole state),
+  present only on a collar that has the satellite radio and takes them.
+
+Tests: `cd reference && python3 -m unittest test_hubble_session_contract`.
+Regenerated: `downlink.pb.h`, `ble.pb.h` (nanopb), `downlink_pb2.py`,
+`ble_pb2.py` (grpc_tools protoc 31.1). Swift and the other repos' copies are
+not regenerated yet.
+
 ## Magnetometer calibration (`CMD_MAG_CALIBRATE`, `CfgEchoPacket.mag_cal`)
 
 `CMD_MAG_CALIBRATE` (20) and `CMD_MAG_CALIBRATE_ABORT` (21) travel only

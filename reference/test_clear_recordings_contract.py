@@ -41,7 +41,9 @@ class ProtoContract(unittest.TestCase):
         # 2026-12-07: CMD_BENCH_WINDOWS (33) came next, tunnel only too.
         # old: self.assertEqual(max(cmds.values()), 33, "the next free number was 33 (CMD_BENCH_WINDOWS)")
         # 2026-12-11: CMD_REFORMAT_CARD (34) came next, tunnel only too.
-        self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
+        # 2026-12-13: CMD_HUBBLE_ELEMENTS (35) after it, NOT tunnel only (public elements; test_hubble_session_contract.py).
+        # old: self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
+        self.assertEqual(max(cmds.values()), 35, "the next free number was 35 (CMD_HUBBLE_ELEMENTS)")
         used = list(cmds.values())
         self.assertEqual(len(used), len(set(used)), "duplicate command number")
         for name, num in TUNNEL_ONLY.items():
@@ -54,7 +56,8 @@ class ProtoContract(unittest.TestCase):
         nums = [n for _, n in echo.values()]
         self.assertEqual(len(nums), len(set(nums)), "duplicate echo field")
         # old: self.assertEqual(max(nums), 24, "rec_clear_removed is the echo's last field")
-        self.assertEqual(max(nums), 25, "card_reformat_status (2026-12-11) is the echo's last field")
+        # old: self.assertEqual(max(nums), 25, "card_reformat_status (2026-12-11) is the echo's last field")   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertEqual(max(nums), 30, "sat_settings (2026-12-15); card_reformat_status 25 (2026-12-11) is the echo's last field")
 
     def test_the_words_say_tunnel_only_and_what_each_status_is(self):
         dl = read("downlink.proto")
@@ -106,10 +109,13 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"\bCOMMAND_TYPE_CMD_CLEAR_RECORDINGS = 32\b")
         # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_CLEAR_RECORDINGS", h)
         # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_BENCH_WINDOWS", h)   # 2026-12-07
-        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD", h)   # 2026-12-11
+        # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD", h)   # 2026-12-11
+        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_HUBBLE_ELEMENTS", h)   # 2026-12-13 (35)
         # An enum value more: no bound moves.
         # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")
+        # old: 1053 (2026-12-12: BeaconKeySet.hubble_key and DownlinkPacket.hubble_elements took it to 1112)
+        # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
 
     def test_ble_header(self):
         h = read("ble.pb.h")
@@ -118,9 +124,11 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"SINGULAR, UINT32,\s+rec_clear_status,\s+23\)")
         self.assertRegex(h, r"SINGULAR, UINT32,\s+rec_clear_removed,\s+24\)")
         # old: 537 / 1959 (two uint32 with two-byte tags: 14 B at nanopb's bound)
-        # old: 551 / 1973 (2026-12-11: card_reformat_status, one uint32 with a two-byte tag, 7 B at nanopb's bound)
-        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+558\b")
-        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1980\b")
+        # old: 551 / 1973; 558 / 1980 (2026-12-11: card_reformat_status); 2026-12-13: with BeaconKeyReport.hubble_gen / hubble_kcv too
+        # old: self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+569\b")   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+604\b")
+        # old: self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1991\b")   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+2026\b")
 
     def test_swift(self):
         s = read("ble.pb.swift")

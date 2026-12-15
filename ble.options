@@ -51,6 +51,10 @@ BeaconKeyReport.kcv                   max_size:3
 # 135 B of the 140 B, 127 B with the battery thresholds and no wake key):
 # wake_group is never sent there, it would pass the 140 B.
 BeaconKeyReport.wake_kcv              max_size:3
+# The Hubble key's check value (2026-12-12), like wake_kcv: 3 bytes while a
+# Hubble key is held, empty otherwise. hubble_gen and hubble_kcv ride the
+# echo only (at most 8 B more), never the status packet.
+BeaconKeyReport.hubble_kcv            max_size:3
 
 # ---- Fixed-size credentials (no dynamic allocation) -----------------------
 # OTAA

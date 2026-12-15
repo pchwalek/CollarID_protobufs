@@ -273,7 +273,8 @@ class GeneratedC(unittest.TestCase):
         # LoRaConfig.frequency_khz = 10 adds 6 B, test_direct_regions_contract.py)
         # old: SCHEDULE_CONFIG_SIZE 186 (before TimeWindow.yearly, 2 B, 2026-11-28)
         for macro, size in (("SCHEDULE_CONFIG_SIZE", 188), ("LO_RA_CONFIG_SIZE", 41),
-                            ("RADIO_CONFIG_PACKET_SIZE", 191), ("BEACON_KEY_REPORT_SIZE", 38)):
+                            # old: ("BEACON_KEY_REPORT_SIZE", 38) (before the Hubble key's report, 2026-12-12)
+                            ("RADIO_CONFIG_PACKET_SIZE", 191), ("BEACON_KEY_REPORT_SIZE", 49)):
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
 
     def test_downlink_header(self):
@@ -305,7 +306,8 @@ class GeneratedC(unittest.TestCase):
         self.assertIn("uint32_t group;", c_struct("downlink.pb.h", "beacon_key_set"))
         # old: RADIO_SETTINGS_SIZE 76 (to 2026-11-17; RadioSettings.frequency_khz = 14 adds 6 B)
         for macro, size in (("LOCATE_NOW_SIZE", 6), ("CONFIG_RADIO_TIMING_SIZE", 33),
-                            ("RADIO_SETTINGS_SIZE", 82), ("BEACON_KEY_SET_SIZE", 32)):
+                            # old: ("BEACON_KEY_SET_SIZE", 32) (before the 32 B Hubble key, 2026-12-12)
+                            ("RADIO_SETTINGS_SIZE", 82), ("BEACON_KEY_SET_SIZE", 66)):
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
 
     def test_common_header(self):

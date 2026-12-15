@@ -555,6 +555,19 @@ message ScheduleConfigPacket {
   bytes  sched_names      = 15;
 }
 
+// The satellite report settings as the collar holds them
+// (CfgEchoPacket.sat_settings). Unlike downlink.proto HubbleSettings, which
+// changes only the fields it names, this is the whole state: a field left
+// out on the wire is 0. Changed with ConfigSystem.hubble.
+message SatelliteSettings {
+  bool   enabled           = 1;
+  uint32 passes            = 2;  // 0 = every satellite that passes, 1 = the highest of each group
+  uint32 min_elevation_deg = 3;  // 30..90
+  uint32 tries             = 4;  // 0 = automatic, 1..16
+  uint32 payload_bytes     = 5;  // 13 or 9
+  uint32 battery_floor_pct = 6;  // 0 = the default (30), else 15..80
+}
+
 // The BLE tunnel echo body. fence_report (ble_query=2 responses) is a
 // version-tagged fixed binary record, NOT ConfigFragment framing: GeoPoint
 // coordinates are plain int32, so a negative (western/southern) coordinate
@@ -731,6 +744,18 @@ message CfgEchoPacket {
   // not exFAT nothing about the collar or the card changed.
   // 3 B on the wire at most; a status echo stays inside the 182 B read.
   uint32  card_reformat_status = 25;
+  //
+  // The satellite report settings the collar runs (Mk III; 2026-12-15, the
+  // six CONFIG.CSV keys hubble_*), read back here because no other Bluetooth
+  // read carries them. On every echo that carries no fence_report,
+  // slot_report or names answer (so on ble_query = 1 and on the echo of the
+  // COMMIT that changed them), and ONLY from a collar whose top board has
+  // the satellite radio and whose firmware takes ConfigSystem.hubble
+  // (downlink.proto): present = show the switch and let it be changed,
+  // absent = this collar cannot be set this way. At most 15 B. (26 to 29
+  // are kept for the satellite data and plan state, collarID_thread
+  // docs/DESIGN_hubble_productization.md section 7.)
+  SatelliteSettings sat_settings = 30;
 }
 
 // ---- Magnetometer calibration report (CfgEchoPacket.mag_cal) ----
@@ -848,6 +873,15 @@ message BeaconKeyReport {
   uint32          wake_group = 6;
   uint32          wake_gen   = 7;
   bytes           wake_kcv   = 8;
+  // The Hubble key: BEACON_KEY_SLOT_HUBBLE (downlink.proto; 2026-12-12).
+  // Both are 0 or empty while no Hubble key is held, and on firmware that
+  // predates the slot. On the echo only, never on the status packet
+  // (SystemStatePacket.beacon_key), which has no room for them (at most 8 B).
+  //   hubble_gen  that key's generation, 1..255 (the server's per collar).
+  //   hubble_kcv  its check value, SHA-256("CollarID HK KCV" || key)[0..2],
+  //               3 bytes; never a key byte.
+  uint32          hubble_gen = 9;
+  bytes           hubble_kcv = 10;
 }
 
 

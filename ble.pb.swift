@@ -1822,6 +1822,37 @@ struct ScheduleConfigPacket: @unchecked Sendable {
   fileprivate var _cfgEcho: CfgEchoPacket? = nil
 }
 
+/// The satellite report settings as the collar holds them
+/// (CfgEchoPacket.sat_settings). Unlike downlink.proto HubbleSettings, which
+/// changes only the fields it names, this is the whole state: a field left
+/// out on the wire is 0. Changed with ConfigSystem.hubble.
+struct SatelliteSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  var enabled: Bool = false
+
+  /// 0 = every satellite that passes, 1 = the highest of each group
+  var passes: UInt32 = 0
+
+  /// 30..90
+  var minElevationDeg: UInt32 = 0
+
+  /// 0 = automatic, 1..16
+  var tries: UInt32 = 0
+
+  /// 13 or 9
+  var payloadBytes: UInt32 = 0
+
+  /// 0 = the default (30), else 15..80
+  var batteryFloorPct: UInt32 = 0
+
+  var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  init() {}
+}
+
 /// The BLE tunnel echo body. fence_report (ble_query=2 responses) is a
 /// version-tagged fixed binary record, NOT ConfigFragment framing: GeoPoint
 /// coordinates are plain int32, so a negative (western/southern) coordinate
@@ -2120,6 +2151,26 @@ struct CfgEchoPacket: @unchecked Sendable {
     set {_uniqueStorage()._cardReformatStatus = newValue}
   }
 
+  ///
+  /// The satellite report settings the collar runs (Mk III; 2026-12-15, the
+  /// six CONFIG.CSV keys hubble_*), read back here because no other Bluetooth
+  /// read carries them. On every echo that carries no fence_report,
+  /// slot_report or names answer (so on ble_query = 1 and on the echo of the
+  /// COMMIT that changed them), and ONLY from a collar whose top board has
+  /// the satellite radio and whose firmware takes ConfigSystem.hubble
+  /// (downlink.proto): present = show the switch and let it be changed,
+  /// absent = this collar cannot be set this way. At most 15 B. (26 to 29
+  /// are kept for the satellite data and plan state, collarID_thread
+  /// docs/DESIGN_hubble_productization.md section 7.)
+  var satSettings: SatelliteSettings {
+    get {return _storage._satSettings ?? SatelliteSettings()}
+    set {_uniqueStorage()._satSettings = newValue}
+  }
+  /// Returns true if `satSettings` has been explicitly set.
+  var hasSatSettings: Bool {return _storage._satSettings != nil}
+  /// Clears the value of `satSettings`. Subsequent reads from it will return its default value.
+  mutating func clearSatSettings() {_uniqueStorage()._satSettings = nil}
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -2211,6 +2262,17 @@ struct BeaconKeyReport: @unchecked Sendable {
   var wakeGen: UInt32 = 0
 
   var wakeKcv: Data = Data()
+
+  /// The Hubble key: BEACON_KEY_SLOT_HUBBLE (downlink.proto; 2026-12-12).
+  /// Both are 0 or empty while no Hubble key is held, and on firmware that
+  /// predates the slot. On the echo only, never on the status packet
+  /// (SystemStatePacket.beacon_key), which has no room for them (at most 8 B).
+  ///   hubble_gen  that key's generation, 1..255 (the server's per collar).
+  ///   hubble_kcv  its check value, SHA-256("CollarID HK KCV" || key)[0..2],
+  ///               3 bytes; never a key byte.
+  var hubbleGen: UInt32 = 0
+
+  var hubbleKcv: Data = Data()
 
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3923,6 +3985,68 @@ extension ScheduleConfigPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImp
   }
 }
 
+extension SatelliteSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  static let protoMessageName: String = "SatelliteSettings"
+  static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
+    1: .same(proto: "enabled"),
+    2: .same(proto: "passes"),
+    3: .standard(proto: "min_elevation_deg"),
+    4: .same(proto: "tries"),
+    5: .standard(proto: "payload_bytes"),
+    6: .standard(proto: "battery_floor_pct"),
+  ]
+
+  mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularBoolField(value: &self.enabled) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.passes) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.minElevationDeg) }()
+      case 4: try { try decoder.decodeSingularUInt32Field(value: &self.tries) }()
+      case 5: try { try decoder.decodeSingularUInt32Field(value: &self.payloadBytes) }()
+      case 6: try { try decoder.decodeSingularUInt32Field(value: &self.batteryFloorPct) }()
+      default: break
+      }
+    }
+  }
+
+  func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.enabled != false {
+      try visitor.visitSingularBoolField(value: self.enabled, fieldNumber: 1)
+    }
+    if self.passes != 0 {
+      try visitor.visitSingularUInt32Field(value: self.passes, fieldNumber: 2)
+    }
+    if self.minElevationDeg != 0 {
+      try visitor.visitSingularUInt32Field(value: self.minElevationDeg, fieldNumber: 3)
+    }
+    if self.tries != 0 {
+      try visitor.visitSingularUInt32Field(value: self.tries, fieldNumber: 4)
+    }
+    if self.payloadBytes != 0 {
+      try visitor.visitSingularUInt32Field(value: self.payloadBytes, fieldNumber: 5)
+    }
+    if self.batteryFloorPct != 0 {
+      try visitor.visitSingularUInt32Field(value: self.batteryFloorPct, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  static func ==(lhs: SatelliteSettings, rhs: SatelliteSettings) -> Bool {
+    if lhs.enabled != rhs.enabled {return false}
+    if lhs.passes != rhs.passes {return false}
+    if lhs.minElevationDeg != rhs.minElevationDeg {return false}
+    if lhs.tries != rhs.tries {return false}
+    if lhs.payloadBytes != rhs.payloadBytes {return false}
+    if lhs.batteryFloorPct != rhs.batteryFloorPct {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = "CfgEchoPacket"
   static let _protobuf_nameMap: SwiftProtobuf._NameMap = [
@@ -3951,6 +4075,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     23: .standard(proto: "rec_clear_status"),
     24: .standard(proto: "rec_clear_removed"),
     25: .standard(proto: "card_reformat_status"),
+    30: .standard(proto: "sat_settings"),
   ]
 
   fileprivate class _StorageClass {
@@ -3979,6 +4104,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
     var _recClearStatus: UInt32 = 0
     var _recClearRemoved: UInt32 = 0
     var _cardReformatStatus: UInt32 = 0
+    var _satSettings: SatelliteSettings? = nil
 
     #if swift(>=5.10)
       // This property is used as the initial default value for new instances of the type.
@@ -4018,6 +4144,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       _recClearStatus = source._recClearStatus
       _recClearRemoved = source._recClearRemoved
       _cardReformatStatus = source._cardReformatStatus
+      _satSettings = source._satSettings
     }
   }
 
@@ -4061,6 +4188,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         case 23: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearStatus) }()
         case 24: try { try decoder.decodeSingularUInt32Field(value: &_storage._recClearRemoved) }()
         case 25: try { try decoder.decodeSingularUInt32Field(value: &_storage._cardReformatStatus) }()
+        case 30: try { try decoder.decodeSingularMessageField(value: &_storage._satSettings) }()
         default: break
         }
       }
@@ -4148,6 +4276,9 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
       if _storage._cardReformatStatus != 0 {
         try visitor.visitSingularUInt32Field(value: _storage._cardReformatStatus, fieldNumber: 25)
       }
+      try { if let v = _storage._satSettings {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 30)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4182,6 +4313,7 @@ extension CfgEchoPacket: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementa
         if _storage._recClearStatus != rhs_storage._recClearStatus {return false}
         if _storage._recClearRemoved != rhs_storage._recClearRemoved {return false}
         if _storage._cardReformatStatus != rhs_storage._cardReformatStatus {return false}
+        if _storage._satSettings != rhs_storage._satSettings {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -4276,6 +4408,8 @@ extension BeaconKeyReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     6: .standard(proto: "wake_group"),
     7: .standard(proto: "wake_gen"),
     8: .standard(proto: "wake_kcv"),
+    9: .standard(proto: "hubble_gen"),
+    10: .standard(proto: "hubble_kcv"),
   ]
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
@@ -4292,6 +4426,8 @@ extension BeaconKeyReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
       case 6: try { try decoder.decodeSingularUInt32Field(value: &self.wakeGroup) }()
       case 7: try { try decoder.decodeSingularUInt32Field(value: &self.wakeGen) }()
       case 8: try { try decoder.decodeSingularBytesField(value: &self.wakeKcv) }()
+      case 9: try { try decoder.decodeSingularUInt32Field(value: &self.hubbleGen) }()
+      case 10: try { try decoder.decodeSingularBytesField(value: &self.hubbleKcv) }()
       default: break
       }
     }
@@ -4322,6 +4458,12 @@ extension BeaconKeyReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if !self.wakeKcv.isEmpty {
       try visitor.visitSingularBytesField(value: self.wakeKcv, fieldNumber: 8)
     }
+    if self.hubbleGen != 0 {
+      try visitor.visitSingularUInt32Field(value: self.hubbleGen, fieldNumber: 9)
+    }
+    if !self.hubbleKcv.isEmpty {
+      try visitor.visitSingularBytesField(value: self.hubbleKcv, fieldNumber: 10)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4334,6 +4476,8 @@ extension BeaconKeyReport: SwiftProtobuf.Message, SwiftProtobuf._MessageImplemen
     if lhs.wakeGroup != rhs.wakeGroup {return false}
     if lhs.wakeGen != rhs.wakeGen {return false}
     if lhs.wakeKcv != rhs.wakeKcv {return false}
+    if lhs.hubbleGen != rhs.hubbleGen {return false}
+    if lhs.hubbleKcv != rhs.hubbleKcv {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

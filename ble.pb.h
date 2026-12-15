@@ -495,6 +495,19 @@ typedef struct schedule_config {
     uint32_t lora_wake_interval_s;
 } schedule_config_t;
 
+/* The satellite report settings as the collar holds them
+ (CfgEchoPacket.sat_settings). Unlike downlink.proto HubbleSettings, which
+ changes only the fields it names, this is the whole state: a field left
+ out on the wire is 0. Changed with ConfigSystem.hubble. */
+typedef struct satellite_settings {
+    bool enabled;
+    uint32_t passes; /* 0 = every satellite that passes, 1 = the highest of each group */
+    uint32_t min_elevation_deg; /* 30..90 */
+    uint32_t tries; /* 0 = automatic, 1..16 */
+    uint32_t payload_bytes; /* 13 or 9 */
+    uint32_t battery_floor_pct; /* 0 = the default (30), else 15..80 */
+} satellite_settings_t;
+
 typedef struct mag_cal_report {
     mag_cal_state_t state;
     /* Runs since boot: +1 each time CMD_MAG_CALIBRATE starts one, also when it
@@ -517,6 +530,7 @@ typedef struct mag_cal_report {
 
 typedef PB_BYTES_ARRAY_T(3) beacon_key_report_kcv_t;
 typedef PB_BYTES_ARRAY_T(3) beacon_key_report_wake_kcv_t;
+typedef PB_BYTES_ARRAY_T(3) beacon_key_report_hubble_kcv_t;
 typedef struct beacon_key_report {
     beacon_key_state_t state;
     /* The collar's current provision generation: the top byte of its transmit
@@ -553,6 +567,15 @@ typedef struct beacon_key_report {
     uint32_t wake_group;
     uint32_t wake_gen;
     beacon_key_report_wake_kcv_t wake_kcv;
+    /* The Hubble key: BEACON_KEY_SLOT_HUBBLE (downlink.proto; 2026-12-12).
+ Both are 0 or empty while no Hubble key is held, and on firmware that
+ predates the slot. On the echo only, never on the status packet
+ (SystemStatePacket.beacon_key), which has no room for them (at most 8 B).
+   hubble_gen  that key's generation, 1..255 (the server's per collar).
+   hubble_kcv  its check value, SHA-256("CollarID HK KCV" || key)[0..2],
+               3 bytes; never a key byte. */
+    uint32_t hubble_gen;
+    beacon_key_report_hubble_kcv_t hubble_kcv;
 } beacon_key_report_t;
 
 typedef PB_BYTES_ARRAY_T(88) cfg_echo_packet_fence_report_t;
@@ -730,6 +753,18 @@ typedef struct cfg_echo_packet {
  not exFAT nothing about the collar or the card changed.
  3 B on the wire at most; a status echo stays inside the 182 B read. */
     uint32_t card_reformat_status;
+    /* The satellite report settings the collar runs (Mk III; 2026-12-15, the
+ six CONFIG.CSV keys hubble_*), read back here because no other Bluetooth
+ read carries them. On every echo that carries no fence_report,
+ slot_report or names answer (so on ble_query = 1 and on the echo of the
+ COMMIT that changed them), and ONLY from a collar whose top board has
+ the satellite radio and whose firmware takes ConfigSystem.hubble
+ (downlink.proto): present = show the switch and let it be changed,
+ absent = this collar cannot be set this way. At most 15 B. (26 to 29
+ are kept for the satellite data and plan state, collarID_thread
+ docs/DESIGN_hubble_productization.md section 7.) */
+    bool has_sat_settings;
+    satellite_settings_t sat_settings;
 } cfg_echo_packet_t;
 
 typedef PB_BYTES_ARRAY_T(96) schedule_config_packet_cfg_downlink_t;
@@ -1160,6 +1195,7 @@ extern "C" {
 
 
 
+
 #define mag_cal_report_t_state_ENUMTYPE mag_cal_state_t
 #define mag_cal_report_t_verdict_ENUMTYPE mag_cal_verdict_t
 #define mag_cal_report_t_reason_ENUMTYPE mag_cal_reason_t
@@ -1195,9 +1231,10 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_DEFAULT         {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_DEFAULT             {false, TIME_WINDOW_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, SAMPLING_CONFIG_INIT_DEFAULT, false, GPS_CONFIG_INIT_DEFAULT, false, MICROPHONE_CONFIG_INIT_DEFAULT, false, ACCELEROMETER_CONFIG_INIT_DEFAULT, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_DEFAULT, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_DEFAULT      {0, 0, {SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT, SCHEDULE_CONFIG_INIT_DEFAULT}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_DEFAULT, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0}
+#define SATELLITE_SETTINGS_INIT_DEFAULT          {0, 0, 0, 0, 0, 0}
+#define CFG_ECHO_PACKET_INIT_DEFAULT             {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, MAG_CAL_REPORT_INIT_DEFAULT, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, false, SATELLITE_SETTINGS_INIT_DEFAULT}
 #define MAG_CAL_REPORT_INIT_DEFAULT              {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
-#define BEACON_KEY_REPORT_INIT_DEFAULT           {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
+#define BEACON_KEY_REPORT_INIT_DEFAULT           {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_DEFAULT       {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
 #define SYSTEM_STATE_PACKET_INIT_DEFAULT         {0, false, BATTERY_STATE_INIT_DEFAULT, false, SD_CARD_STATE_INIT_DEFAULT, false, GPS_DATA_INIT_DEFAULT, false, SIMPLE_SENSOR_READING_INIT_DEFAULT, "", false, 0, false, BEACON_KEY_REPORT_INIT_DEFAULT, false, BOARD_IDENTITY_INIT_DEFAULT, false, BATTERY_PROTECTION_REPORT_INIT_DEFAULT, false, 0, false, 0, false, 0, 0}
 #define BOARD_IDENTITY_INIT_DEFAULT              {_CPU_BOARD_REVISION_MIN, _TOP_BOARD_REVISION_MIN}
@@ -1220,9 +1257,10 @@ extern "C" {
 #define MAGNETOMETER_CONFIG_INIT_ZERO            {0, 0, 0}
 #define SCHEDULE_CONFIG_INIT_ZERO                {false, TIME_WINDOW_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, SAMPLING_CONFIG_INIT_ZERO, false, GPS_CONFIG_INIT_ZERO, false, MICROPHONE_CONFIG_INIT_ZERO, false, ACCELEROMETER_CONFIG_INIT_ZERO, 0, 0, 0, 0, false, MAGNETOMETER_CONFIG_INIT_ZERO, 0}
 #define SCHEDULE_CONFIG_PACKET_INIT_ZERO         {0, 0, {SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO, SCHEDULE_CONFIG_INIT_ZERO}, 0, {0, {0}}, 0, false, CFG_ECHO_PACKET_INIT_ZERO, 0, 0, 0, {0, {0}}, 0, 0, 0, 0, {0, {0}}}
-#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0}
+#define SATELLITE_SETTINGS_INIT_ZERO             {0, 0, 0, 0, 0, 0}
+#define CFG_ECHO_PACKET_INIT_ZERO                {0, 0, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, {0, {0}}, 0, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, MAG_CAL_REPORT_INIT_ZERO, 0, 0, 0, 0, 0, {0, {0}}, 0, 0, 0, false, SATELLITE_SETTINGS_INIT_ZERO}
 #define MAG_CAL_REPORT_INIT_ZERO                 {_MAG_CAL_STATE_MIN, 0, 0, 0, _MAG_CAL_VERDICT_MIN, _MAG_CAL_REASON_MIN, 0, 0}
-#define BEACON_KEY_REPORT_INIT_ZERO              {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}}
+#define BEACON_KEY_REPORT_INIT_ZERO              {_BEACON_KEY_STATE_MIN, 0, {0, {0}}, _BEACON_KEY_RESULT_MIN, 0, 0, 0, {0, {0}}, 0, {0, {0}}}
 #define SIMPLE_SENSOR_READING_INIT_ZERO          {0, 0, 0, 0, 0, 0, 0, _ACTIVITY_MIN, 0, 0, 0, 0}
 #define SYSTEM_STATE_PACKET_INIT_ZERO            {0, false, BATTERY_STATE_INIT_ZERO, false, SD_CARD_STATE_INIT_ZERO, false, GPS_DATA_INIT_ZERO, false, SIMPLE_SENSOR_READING_INIT_ZERO, "", false, 0, false, BEACON_KEY_REPORT_INIT_ZERO, false, BOARD_IDENTITY_INIT_ZERO, false, BATTERY_PROTECTION_REPORT_INIT_ZERO, false, 0, false, 0, false, 0, 0}
 #define BOARD_IDENTITY_INIT_ZERO                 {_CPU_BOARD_REVISION_MIN, _TOP_BOARD_REVISION_MIN}
@@ -1315,6 +1353,12 @@ extern "C" {
 #define SCHEDULE_CONFIG_LORA_SEND_INTERVAL_MIN_TAG 11
 #define SCHEDULE_CONFIG_MAGNETOMETER_TAG         12
 #define SCHEDULE_CONFIG_LORA_WAKE_INTERVAL_S_TAG 13
+#define SATELLITE_SETTINGS_ENABLED_TAG           1
+#define SATELLITE_SETTINGS_PASSES_TAG            2
+#define SATELLITE_SETTINGS_MIN_ELEVATION_DEG_TAG 3
+#define SATELLITE_SETTINGS_TRIES_TAG             4
+#define SATELLITE_SETTINGS_PAYLOAD_BYTES_TAG     5
+#define SATELLITE_SETTINGS_BATTERY_FLOOR_PCT_TAG 6
 #define MAG_CAL_REPORT_STATE_TAG                 1
 #define MAG_CAL_REPORT_RUN_TAG                   2
 #define MAG_CAL_REPORT_PROGRESS_PCT_TAG          3
@@ -1331,6 +1375,8 @@ extern "C" {
 #define BEACON_KEY_REPORT_WAKE_GROUP_TAG         6
 #define BEACON_KEY_REPORT_WAKE_GEN_TAG           7
 #define BEACON_KEY_REPORT_WAKE_KCV_TAG           8
+#define BEACON_KEY_REPORT_HUBBLE_GEN_TAG         9
+#define BEACON_KEY_REPORT_HUBBLE_KCV_TAG         10
 #define CFG_ECHO_PACKET_TXN_ID_TAG               1
 #define CFG_ECHO_PACKET_ACK_STATUS_TAG           2
 #define CFG_ECHO_PACKET_MISSING_MASK_TAG         3
@@ -1356,6 +1402,7 @@ extern "C" {
 #define CFG_ECHO_PACKET_REC_CLEAR_STATUS_TAG     23
 #define CFG_ECHO_PACKET_REC_CLEAR_REMOVED_TAG    24
 #define CFG_ECHO_PACKET_CARD_REFORMAT_STATUS_TAG 25
+#define CFG_ECHO_PACKET_SAT_SETTINGS_TAG         30
 #define SCHEDULE_CONFIG_PACKET_ENGAGED_TAG       1
 #define SCHEDULE_CONFIG_PACKET_SCHEDULES_TAG     2
 #define SCHEDULE_CONFIG_PACKET_SPECIAL_MODE_TAG  3
@@ -1588,6 +1635,16 @@ X(a, STATIC,   SINGULAR, BYTES,    sched_names,      15)
 #define schedule_config_packet_t_schedules_MSGTYPE schedule_config_t
 #define schedule_config_packet_t_cfg_echo_MSGTYPE cfg_echo_packet_t
 
+#define SATELLITE_SETTINGS_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, BOOL,     enabled,           1) \
+X(a, STATIC,   SINGULAR, UINT32,   passes,            2) \
+X(a, STATIC,   SINGULAR, UINT32,   min_elevation_deg,   3) \
+X(a, STATIC,   SINGULAR, UINT32,   tries,             4) \
+X(a, STATIC,   SINGULAR, UINT32,   payload_bytes,     5) \
+X(a, STATIC,   SINGULAR, UINT32,   battery_floor_pct,   6)
+#define SATELLITE_SETTINGS_CALLBACK NULL
+#define SATELLITE_SETTINGS_DEFAULT NULL
+
 #define CFG_ECHO_PACKET_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   txn_id,            1) \
 X(a, STATIC,   SINGULAR, UINT32,   ack_status,        2) \
@@ -1613,11 +1670,13 @@ X(a, STATIC,   SINGULAR, FIXED32,  sched_fp,         21) \
 X(a, STATIC,   SINGULAR, BYTES,    sched_names,      22) \
 X(a, STATIC,   SINGULAR, UINT32,   rec_clear_status,  23) \
 X(a, STATIC,   SINGULAR, UINT32,   rec_clear_removed,  24) \
-X(a, STATIC,   SINGULAR, UINT32,   card_reformat_status,  25)
+X(a, STATIC,   SINGULAR, UINT32,   card_reformat_status,  25) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  sat_settings,     30)
 #define CFG_ECHO_PACKET_CALLBACK NULL
 #define CFG_ECHO_PACKET_DEFAULT NULL
 #define cfg_echo_packet_t_beacon_key_MSGTYPE beacon_key_report_t
 #define cfg_echo_packet_t_mag_cal_MSGTYPE mag_cal_report_t
+#define cfg_echo_packet_t_sat_settings_MSGTYPE satellite_settings_t
 
 #define MAG_CAL_REPORT_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UENUM,    state,             1) \
@@ -1639,7 +1698,9 @@ X(a, STATIC,   SINGULAR, UENUM,    result,            4) \
 X(a, STATIC,   SINGULAR, UINT32,   tx_counter,        5) \
 X(a, STATIC,   SINGULAR, UINT32,   wake_group,        6) \
 X(a, STATIC,   SINGULAR, UINT32,   wake_gen,          7) \
-X(a, STATIC,   SINGULAR, BYTES,    wake_kcv,          8)
+X(a, STATIC,   SINGULAR, BYTES,    wake_kcv,          8) \
+X(a, STATIC,   SINGULAR, UINT32,   hubble_gen,        9) \
+X(a, STATIC,   SINGULAR, BYTES,    hubble_kcv,       10)
 #define BEACON_KEY_REPORT_CALLBACK NULL
 #define BEACON_KEY_REPORT_DEFAULT NULL
 
@@ -1740,6 +1801,7 @@ extern const pb_msgdesc_t accelerometer_config_t_msg;
 extern const pb_msgdesc_t magnetometer_config_t_msg;
 extern const pb_msgdesc_t schedule_config_t_msg;
 extern const pb_msgdesc_t schedule_config_packet_t_msg;
+extern const pb_msgdesc_t satellite_settings_t_msg;
 extern const pb_msgdesc_t cfg_echo_packet_t_msg;
 extern const pb_msgdesc_t mag_cal_report_t_msg;
 extern const pb_msgdesc_t beacon_key_report_t_msg;
@@ -1767,6 +1829,7 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define MAGNETOMETER_CONFIG_FIELDS &magnetometer_config_t_msg
 #define SCHEDULE_CONFIG_FIELDS &schedule_config_t_msg
 #define SCHEDULE_CONFIG_PACKET_FIELDS &schedule_config_packet_t_msg
+#define SATELLITE_SETTINGS_FIELDS &satellite_settings_t_msg
 #define CFG_ECHO_PACKET_FIELDS &cfg_echo_packet_t_msg
 #define MAG_CAL_REPORT_FIELDS &mag_cal_report_t_msg
 #define BEACON_KEY_REPORT_FIELDS &beacon_key_report_t_msg
@@ -1783,9 +1846,9 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 /* BlePacket_size depends on runtime parameters */
 #define ACCELEROMETER_CONFIG_SIZE                6
 #define BATTERY_PROTECTION_REPORT_SIZE           16
-#define BEACON_KEY_REPORT_SIZE                   38
+#define BEACON_KEY_REPORT_SIZE                   49
 #define BOARD_IDENTITY_SIZE                      4
-#define CFG_ECHO_PACKET_SIZE                     558
+#define CFG_ECHO_PACKET_SIZE                     604
 #define GPS_CONFIG_SIZE                          44
 #define LOST_MODE_CONFIG_SIZE                    23
 #define LO_RA_CONFIG_SIZE                        41
@@ -1799,10 +1862,11 @@ extern const pb_msgdesc_t ble_packet_t_msg;
 #define RADIO_CONFIG_PACKET_SIZE                 191
 #define RADIO_OTAA_SIZE                          56
 #define SAMPLING_CONFIG_SIZE                     8
-#define SCHEDULE_CONFIG_PACKET_SIZE              1980
+#define SATELLITE_SETTINGS_SIZE                  32
+#define SCHEDULE_CONFIG_PACKET_SIZE              2026
 #define SCHEDULE_CONFIG_SIZE                     188
 #define SIMPLE_SENSOR_READING_SIZE               51
-#define SYSTEM_STATE_PACKET_SIZE                 240
+#define SYSTEM_STATE_PACKET_SIZE                 251
 #define TIME_WINDOW_SIZE                         32
 
 #ifdef __cplusplus

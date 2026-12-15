@@ -73,7 +73,8 @@ class ProtoContract(unittest.TestCase):
         for name, want in ECHO_FIELDS.items():
             self.assertEqual(echo[name], want)
         # old: 22 (before rec_clear_status / _removed, 2026-11-29); 24 (before card_reformat_status, 2026-12-11)
-        self.assertEqual(max(n for _, n in echo.values()), 25)
+        # old: self.assertEqual(max(n for _, n in echo.values()), 25)   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertEqual(max(n for _, n in echo.values()), 30)
 
     def test_the_words_of_the_proto(self):
         ble = re.sub(r"\s*//\s*", " ", read("ble.proto"))
@@ -114,8 +115,9 @@ class GeneratedC(unittest.TestCase):
         # nanopb's bounds. old: 30 / 186 / 389 / 1622 (before yearly and the names, 2026-11-28)
         # old: the echo 537 and the packet 1959 (before clear_status / clear_removed, 2026-11-29)
         for macro, size in (("TIME_WINDOW_SIZE", 32), ("SCHEDULE_CONFIG_SIZE", 188),
-                            # old: 551 / 1973 (before card_reformat_status, 2026-12-11)
-                            ("CFG_ECHO_PACKET_SIZE", 558), ("SCHEDULE_CONFIG_PACKET_SIZE", 1980)):
+                            # old: 551 / 1973 (before card_reformat_status, 2026-12-11); 558 / 1980 (before the Hubble key's report, 2026-12-13)
+                            # old: ("CFG_ECHO_PACKET_SIZE", 569), ("SCHEDULE_CONFIG_PACKET_SIZE", 1991)):   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+                            ("CFG_ECHO_PACKET_SIZE", 604), ("SCHEDULE_CONFIG_PACKET_SIZE", 2026)):
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
 
     def test_downlink_header(self):
@@ -126,14 +128,17 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(c_fieldlist("downlink.pb.h", "CONFIG_TIME_WINDOW_FIELDLIST"),
                          r"OPTIONAL, BOOL,\s+yearly,\s+6\)")
         # old: 30 / 481 / 1030
-        for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 483),
-                            ("DOWNLINK_PACKET_SIZE", 1053)):   # old: 1032 (before bench_windows, 2026-12-07)
+        # old: for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 483),   (before ConfigSystem.hubble, 2026-12-15)
+        for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 517),
+                            # old: ("DOWNLINK_PACKET_SIZE", 1112)):   # old: 1032 (before bench_windows, 2026-12-07); 1053 (before the Hubble key and elements, 2026-12-12)   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+                            ("DOWNLINK_PACKET_SIZE", 1146)):   # old: 1032 (before bench_windows, 2026-12-07); 1053 (before the Hubble key and elements, 2026-12-12)
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
         # message.proto carries a ConfigFragment in the collar's report: its
         # bounds follow (message.pb.h regenerated). old: 508 / 2586
         m = read("message.pb.h")
         # old: MESSAGE_PACKET_SIZE 2588 (before Deployment.fix_inventory, 2026-12-11: 20 B)
-        for macro, size in (("CONFIG_REPORT_SIZE", 510), ("MESSAGE_PACKET_SIZE", 2608)):
+        # old (before ConfigSystem.hubble, 2026-12-15): for macro, size in (("CONFIG_REPORT_SIZE", 510), ("MESSAGE_PACKET_SIZE", 2608)):
+        for macro, size in (("CONFIG_REPORT_SIZE", 544), ("MESSAGE_PACKET_SIZE", 2642)):
             self.assertRegex(m, r"#define %s\s+%d\b" % (macro, size))
 
     def test_contracts_header(self):

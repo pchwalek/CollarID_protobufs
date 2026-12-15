@@ -54,7 +54,10 @@ class ProtoContract(unittest.TestCase):
     def test_command_number(self):
         cmds = enum_values("downlink.proto", "CommandType")
         self.assertEqual(cmds.get(COMMAND[0]), COMMAND[1])
-        self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 34")
+        # old: self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 34")
+        # 2026-12-13: CMD_HUBBLE_ELEMENTS (35) came after it.
+        self.assertEqual(cmds[COMMAND[0]], COMMAND[1], "the next free number was 34")
+        self.assertEqual(max(cmds.values()), 35, "CMD_HUBBLE_ELEMENTS (35) came after it")
         used = list(cmds.values())
         self.assertEqual(len(used), len(set(used)), "duplicate command number")
 
@@ -63,7 +66,8 @@ class ProtoContract(unittest.TestCase):
         self.assertEqual(echo.get(ECHO_FIELD[0]), ECHO_FIELD[1])
         nums = [n for _, n in echo.values()]
         self.assertEqual(len(nums), len(set(nums)), "duplicate echo field")
-        self.assertEqual(max(nums), 25, "card_reformat_status is the echo's last field")
+        # old: self.assertEqual(max(nums), 25, "card_reformat_status is the echo's last field")   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertEqual(max(nums), 30, "sat_settings (2026-12-15); card_reformat_status 25 is the echo's last field")
 
     def test_inventory_fields(self):
         self.assertEqual(message_fields("message.proto", "FixInventory"), INVENTORY)
@@ -150,15 +154,22 @@ class GeneratedC(unittest.TestCase):
     def test_downlink_header(self):
         h = read("downlink.pb.h")
         self.assertRegex(h, r"\bCOMMAND_TYPE_CMD_REFORMAT_CARD = 34\b")
-        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD", h)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")   # an enum value more: no bound moves
+        # old: self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD", h)
+        self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_HUBBLE_ELEMENTS", h)   # 2026-12-13 (35)
+        # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")   # an enum value more: no bound moves
+        # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   # 2026-12-13: with DownlinkPacket.hubble_elements (21) and BeaconKeySet.hubble_key   (before ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")   # 2026-12-13: with DownlinkPacket.hubble_elements (21) and BeaconKeySet.hubble_key
 
     def test_ble_header(self):
         h = read("ble.pb.h")
         self.assertRegex(h, r"#define CFG_ECHO_PACKET_CARD_REFORMAT_STATUS_TAG\s+25\b")
         self.assertRegex(h, r"SINGULAR, UINT32,\s+card_reformat_status,\s+25\)")
-        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+558\b")              # was 551
-        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1980\b")      # was 1973
+        # old: 558 (was 551)
+        # old: self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+569\b")              # 2026-12-13: with BeaconKeyReport.hubble_gen / hubble_kcv   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define CFG_ECHO_PACKET_SIZE\s+604\b")              # 2026-12-13: with BeaconKeyReport.hubble_gen / hubble_kcv
+        # old: 1980 (was 1973)
+        # old: self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+1991\b")      # 2026-12-13: as above   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define SCHEDULE_CONFIG_PACKET_SIZE\s+2026\b")      # 2026-12-13: as above
 
     def test_message_header(self):
         h = read("message.pb.h")
@@ -170,7 +181,8 @@ class GeneratedC(unittest.TestCase):
             self.assertRegex(h, r"SINGULAR, UINT32,\s+%s,\s+%d\)" % (name, num))
         self.assertRegex(h, r"#define FIX_INVENTORY_SIZE\s+18\b")
         self.assertRegex(h, r"#define DEPLOYMENT_SIZE\s+1908\b")                  # was 1888
-        self.assertRegex(h, r"#define MESSAGE_PACKET_SIZE\s+2608\b")              # was 2588
+        # old: 2608 (before ConfigSystem.hubble, 2026-12-15: 34 B through ConfigReport's fragment)
+        self.assertRegex(h, r"#define MESSAGE_PACKET_SIZE\s+2642\b")              # was 2588
         self.assertIn("PB_BIND(FIX_INVENTORY, fix_inventory_t, AUTO)", read("message.pb.c"))
 
     def test_swift(self):

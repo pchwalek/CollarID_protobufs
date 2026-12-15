@@ -8,6 +8,17 @@ GeofenceData.vertices  max_count:8
 # 16 bytes, like the LoRaWAN keys in ble.options. A frame carrying any other
 # length fails to decode, so a malformed key never reaches the store.
 BeaconKeySet.key       max_size:16 fixed_length:true
+# The Hubble key (BEACON_KEY_SLOT_HUBBLE, 2026-12-12): AES-256, 32 bytes.
+# NOT fixed_length, unlike key: nanopb always encodes a fixed-length field,
+# which would add 34 B to every key set a nanopb sender builds (slots 0-2
+# too, past the WB15's 64 B single write). So an absent key encodes nothing
+# and a set without it is byte-identical to before; a longer one fails to
+# decode, and the collar refuses any length but 32 (REJECTED_ARG).
+BeaconKeySet.hubble_key max_size:32
+
+# CMD_HUBBLE_ELEMENTS (2026-12-12): one element record, at most 22 B (a
+# PLANE is 21, a SAT 15, a COMMIT 6).
+DownlinkPacket.hubble_elements max_size:22
 
 # Bluetooth file window key (CMD_BLE_WINDOW): exactly 16 bytes, like the
 # beacon key. Any other length fails to decode, so the window never opens on

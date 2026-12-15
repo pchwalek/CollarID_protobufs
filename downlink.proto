@@ -353,6 +353,25 @@ enum CommandType {
   // Fw gate: REFORMAT_CARD_MIN_FW_BUILD = 709 (the build it is on its
   // branch, collarID_thread feat/spotter-field; checked again at merge).
   CMD_REFORMAT_CARD       = 34;
+  // Hubble satellite elements (2026-12-12, collarID_thread
+  // docs/DESIGN_hubble_radio_session.md section 8): one record of the
+  // element set the collar predicts satellite passes from, in
+  // DownlinkPacket.hubble_elements. A set is a PLANE record, one SAT record
+  // per satellite and a COMMIT carrying the CRC-32 of the canonical
+  // concatenation; the collar applies it only whole and keeps its last set
+  // (or its built-in one) until then. All little-endian:
+  //   PLANE  (21 B) [1][set u8][n_sats u8][n0 u40, 1e-15 rad/s]
+  //                 [raandot i40, 1e-18 rad/s][ndot i32, 1e-27 rad/s^2]
+  //                 [incl u32, micro-degrees]
+  //   SAT    (15 B) [2][set u8][idx u8][norad u32][t0 u32, unix s]
+  //                 [raan0 u32, 2 pi / 2^32 rad]
+  //   COMMIT ( 6 B) [3][set u8][crc32 u32 over PLANE, SAT 0..n-1]
+  // A new set id restarts the staging. Elements are public: accepted over
+  // LoRaWAN, the direct radio and the BLE config tunnel. Firmware that
+  // predates it logs an unknown command. Fw gate: HUB_ELEMENTS_MIN_FW_BUILD
+  // (collarID_thread, set at merge).
+  // 2026-12-13: 35, as CMD_REFORMAT_CARD took 34 on main first. old: = 34
+  CMD_HUBBLE_ELEMENTS     = 35;
 }
 
 // ---- Geofence ----
@@ -410,6 +429,15 @@ enum BeaconKeySlot {
   // behaves in every other way as before. Firmware that predates the slot
   // answers REJECTED_ARG.
   BEACON_KEY_SLOT_WAKE    = 2;
+  // The Hubble network key (2026-12-12, collarID_thread
+  // docs/DESIGN_hubble_radio_session.md 7.1): the collar's own AES-256 key
+  // for Hubble's satellite and terrestrial networks, handed to the radio
+  // only for the length of a session. 32 bytes, in BeaconKeySet.hubble_key
+  // (key, field 3, is ignored for this slot). Accepted ONLY over the BLE
+  // config tunnel, and only by a collar whose radio reports the Hubble
+  // session. Reported as BeaconKeyReport.hubble_gen / hubble_kcv. Fw gate:
+  // firmware main build TBD, set at merge.
+  BEACON_KEY_SLOT_HUBBLE  = 3;
 }
 
 // The key set CMD_BEACON_KEY_SET writes (at most 25 B inside the tunnel
@@ -440,6 +468,14 @@ message BeaconKeySet {
   // (a clear of the wake slot erases whatever wake key is held). Stored
   // with the key and reported in BeaconKeyReport.wake_group.
   uint32 group = 4;
+  // BEACON_KEY_SLOT_HUBBLE only: the collar's AES-256 Hubble key, 32 bytes;
+  // the collar refuses any other length, and a frame with more fails to
+  // decode (downlink.options max_size; not fixed_length, so a set for the
+  // other slots, which leaves it empty, encodes exactly as before).
+  // Write-only like key, never echoed, and an all-zero key is refused. BLE
+  // tunnel only: with it a set is about 40 B, over the 33 B LoRaWAN floor.
+  // Ignored for the other slots.
+  bytes hubble_key = 5;
 }
 
 // ================== CONFIG FRAGMENTS (STAGED) ==================
@@ -625,6 +661,34 @@ message ConfigSystem {
   // on Bluetooth in SystemStatePacket field 13. Firmware that predates the
   // field skips it.
   optional uint32 battery_saving_band_pct = 7;
+  // The satellite report settings (2026-12-15; HubbleSettings below). Absent
+  // = leave all six alone. In the system fragment of a config REPORT only
+  // from a collar whose top board has the satellite radio (Mk III) and whose
+  // firmware takes the field; there enabled is always named and the other
+  // five only when not at their defaults, to keep the report small (so in a
+  // report, absent = the default). Over Bluetooth the collar answers with
+  // ble.proto CfgEchoPacket.sat_settings. Firmware that predates the field
+  // skips it. Fw gate: firmware main build TBD, set at merge.
+  optional HubbleSettings hubble = 8;
+}
+
+// Satellite reports (Mk III; 2026-12-15, collarID_thread
+// docs/DESIGN_hubble_productization.md section 4). The six CONFIG.CSV keys
+// hubble_* with the same values and ranges (contracts/collarid_contracts.json
+// "hubble"), one field each; an absent field keeps the collar's value.
+// Staged and applied at COMMIT. A value outside its range refuses the whole
+// transaction (rule 17, SCHED_RAIL_BAD_HUBBLE_SETTINGS), unlike CONFIG.CSV,
+// which holds it to the range: a sender is told, a file cannot be. enabled
+// alone never makes a collar send: it also needs its own key
+// (BEACON_KEY_SLOT_HUBBLE), installed when the CollarID team registers it.
+// Every field set is 12 B, 14 B inside ConfigSystem.
+message HubbleSettings {
+  optional bool   enabled           = 1;  // hubble_enabled
+  optional uint32 passes            = 2;  // hubble_passes: 0 = every, 1 = best
+  optional uint32 min_elevation_deg = 3;  // hubble_min_elevation_deg: 30..90
+  optional uint32 tries             = 4;  // hubble_tries: 0 = automatic, 1..16
+  optional uint32 payload_bytes     = 5;  // hubble_payload_bytes: 13 or 9
+  optional uint32 battery_floor_pct = 6;  // hubble_battery_floor_pct: 0 = the default (30), else 15..80
 }
 
 // Geofence definition, delivered through the config transaction one
@@ -959,4 +1023,7 @@ message DownlinkPacket {
   optional StorageDrain storage_drain = 19;
   // CMD_BENCH_WINDOWS (2026-12-07): when the collar opens its own sessions.
   optional BenchWindows bench_windows = 20;
+  // CMD_HUBBLE_ELEMENTS (2026-12-12): one element record (PLANE, SAT or
+  // COMMIT, see the command), at most 22 B.
+  optional bytes hubble_elements = 21;
 }

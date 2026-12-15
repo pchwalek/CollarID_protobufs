@@ -31,7 +31,9 @@ class ProtoContract(unittest.TestCase):
         self.assertEqual(cmds.get(COMMAND[0]), COMMAND[1])
         # old: self.assertEqual(max(cmds.values()), COMMAND[1], "the next free number was 33")
         # 2026-12-11: CMD_REFORMAT_CARD (34) came next, tunnel only too.
-        self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
+        # 2026-12-13: CMD_HUBBLE_ELEMENTS (35) after it, NOT tunnel only (public elements; test_hubble_session_contract.py).
+        # old: self.assertEqual(max(cmds.values()), 34, "the next free number was 34 (CMD_REFORMAT_CARD)")
+        self.assertEqual(max(cmds.values()), 35, "the next free number was 35 (CMD_HUBBLE_ELEMENTS)")
 
     def test_fields(self):
         dl = message_fields("downlink.proto", "DownlinkPacket")
@@ -52,7 +54,9 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"\bCOMMAND_TYPE_CMD_BENCH_WINDOWS = 33\b")
         self.assertRegex(h, r"#define DOWNLINK_PACKET_BENCH_WINDOWS_TAG\s+20\b")
         self.assertRegex(h, r"#define BENCH_WINDOWS_SIZE\s+18\b")
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")
+        # old: 1053 (2026-12-12: BeaconKeySet.hubble_key and DownlinkPacket.hubble_elements took it to 1112)
+        # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
 
 
 @unittest.skipIf(PB2 is None, "protobuf runtime unavailable")

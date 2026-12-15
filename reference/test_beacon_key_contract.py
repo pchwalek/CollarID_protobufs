@@ -41,7 +41,9 @@ DOWNLINK_FIELD = ("BeaconKeySet", 11)
 SET_FIELDS = {"slot": ("BeaconKeySlot", 1),
               "gen": ("uint32", 2),
               "key": ("bytes", 3),
-              "group": ("uint32", 4)}
+              "group": ("uint32", 4),
+              # the Hubble key (slot 3, the Hubble session, 2026-12-12): test_hubble_session_contract.py
+              "hubble_key": ("bytes", 5)}
 ECHO_FIELD = ("BeaconKeyReport", 15)
 REPORT_FIELDS = {"state": ("BeaconKeyState", 1),
                  "gen": ("uint32", 2),
@@ -51,12 +53,16 @@ REPORT_FIELDS = {"state": ("BeaconKeyState", 1),
                  # the wake key (slot 2), LoRa wake, 2026-11-13
                  "wake_group": ("uint32", 6),
                  "wake_gen": ("uint32", 7),
-                 "wake_kcv": ("bytes", 8)}
+                 "wake_kcv": ("bytes", 8),
+                 # the Hubble key (slot 3, the Hubble session, 2026-12-12), on the echo only
+                 "hubble_gen": ("uint32", 9),
+                 "hubble_kcv": ("bytes", 10)}
 ENUMS = {
     "downlink.proto": {
         "BeaconKeySlot": {"BEACON_KEY_SLOT_BEACON": 0,
                           "BEACON_KEY_SLOT_COMMAND": 1,
-                          "BEACON_KEY_SLOT_WAKE": 2}},
+                          "BEACON_KEY_SLOT_WAKE": 2,
+                          "BEACON_KEY_SLOT_HUBBLE": 3}},
     "ble.proto": {
         "BeaconKeyState": {"BEACON_KEY_STATE_NONE": 0,
                            "BEACON_KEY_STATE_KEYED": 1,
@@ -181,7 +187,8 @@ class ProtoContract(unittest.TestCase):
         # uplink or Bluetooth message can echo key material.
         rep = message_fields("ble.proto", "BeaconKeyReport")
         # old: ... == ["kcv"]  (wake_kcv, 2026-11-13, is the wake key's check value)
-        self.assertEqual([f for f, (t, _) in rep.items() if t == "bytes"], ["kcv", "wake_kcv"])
+        # old: ... == ["kcv", "wake_kcv"]  (hubble_kcv, 2026-12-12, is the Hubble key's check value)
+        self.assertEqual([f for f, (t, _) in rep.items() if t == "bytes"], ["kcv", "wake_kcv", "hubble_kcv"])
         for proto in ("ble.proto", "common.proto", "message.proto"):
             self.assertNotIn("BeaconKeySet", read(proto), proto)
         refs = re.findall(r"BeaconKeySet\s+\w+\s*=", read("downlink.proto"))
@@ -229,13 +236,17 @@ class GeneratedC(unittest.TestCase):
                              % (field.upper(), num))
         fl = c_fieldlist("downlink.pb.h", "BEACON_KEY_SET_FIELDLIST")
         self.assertRegex(fl, r"SINGULAR, FIXED_LENGTH_BYTES, key,\s+3\)")
+        # The Hubble key is NOT fixed-length: nanopb always encodes a fixed one,
+        # which would grow every key set (test_hubble_session_contract.py).
+        self.assertRegex(fl, r"SINGULAR, BYTES,\s+hubble_key,\s+5\)")
         fl = c_fieldlist("downlink.pb.h", "DOWNLINK_PACKET_FIELDLIST")
         self.assertRegex(fl, r"OPTIONAL, MESSAGE,\s+beacon_key,\s+11\)")
         for value, num in ENUMS["downlink.proto"]["BeaconKeySlot"].items():
             self.assertRegex(h, r"\bBEACON_KEY_SLOT_%s = %d\b" % (value, num))
         # slot + gen + 16 fixed bytes with their tags, + group (a 5-byte varint and its tag).
         # old: self.assertRegex(h, r"#define BEACON_KEY_SET_SIZE\s+26\b")
-        self.assertRegex(h, r"#define BEACON_KEY_SET_SIZE\s+32\b")
+        # old: self.assertRegex(h, r"#define BEACON_KEY_SET_SIZE\s+32\b")  (before the 32 B Hubble key + tag and length, 2026-12-12)
+        self.assertRegex(h, r"#define BEACON_KEY_SET_SIZE\s+66\b")
 
     def test_downlink_header_does_not_collide_with_beacon_frame_h(self):
         # The firmware's Core/Inc/beacon_frame.h (E1) already defines
@@ -267,7 +278,8 @@ class GeneratedC(unittest.TestCase):
         # Every varint at its 5-byte maximum plus the 3-byte check value; the
         # wake key's group, generation and check value are 17 B more.
         # old: self.assertRegex(h, r"#define BEACON_KEY_REPORT_SIZE\s+21\b")
-        self.assertRegex(h, r"#define BEACON_KEY_REPORT_SIZE\s+38\b")
+        # old: self.assertRegex(h, r"#define BEACON_KEY_REPORT_SIZE\s+38\b")  (before hubble_gen 6 + hubble_kcv 5, 2026-12-12)
+        self.assertRegex(h, r"#define BEACON_KEY_REPORT_SIZE\s+49\b")
         self.assertEqual(len(report_worst(bounded=False)), 21)
         self.assertEqual(len(report_worst(bounded=False, wake=True)), 38)
         self.assertIn("typedef PB_BYTES_ARRAY_T(%d) beacon_key_report_wake_kcv_t;" % KCV_LEN, h)
@@ -818,7 +830,11 @@ class StatusReadGenerated(unittest.TestCase):
         # old: self.assertRegex(h, r"#define SYSTEM_STATE_PACKET_SIZE\s+232\b")
         # 240 with the saving band (6 as uint32) and the saving state (2); what the
         # collar sends is at most 139 B (2026-11-18).
-        self.assertRegex(h, r"#define SYSTEM_STATE_PACKET_SIZE\s+240\b")
+        # old: self.assertRegex(h, r"#define SYSTEM_STATE_PACKET_SIZE\s+240\b")
+        # 251 with the Hubble key's report fields (11 more in nanopb's bound); the
+        # collar never sends them on the status packet (2026-12-12), so what it
+        # sends stays at most 139 B.
+        self.assertRegex(h, r"#define SYSTEM_STATE_PACKET_SIZE\s+251\b")
 
     def test_swift(self):
         s = read("ble.pb.swift")

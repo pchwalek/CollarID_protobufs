@@ -316,7 +316,26 @@ typedef enum command_type {
  only a 1 means the card was formatted and the settings are back.
  Fw gate: REFORMAT_CARD_MIN_FW_BUILD = 709 (the build it is on its
  branch, collarID_thread feat/spotter-field; checked again at merge). */
-    COMMAND_TYPE_CMD_REFORMAT_CARD = 34
+    COMMAND_TYPE_CMD_REFORMAT_CARD = 34,
+    /* Hubble satellite elements (2026-12-12, collarID_thread
+ docs/DESIGN_hubble_radio_session.md section 8): one record of the
+ element set the collar predicts satellite passes from, in
+ DownlinkPacket.hubble_elements. A set is a PLANE record, one SAT record
+ per satellite and a COMMIT carrying the CRC-32 of the canonical
+ concatenation; the collar applies it only whole and keeps its last set
+ (or its built-in one) until then. All little-endian:
+   PLANE  (21 B) [1][set u8][n_sats u8][n0 u40, 1e-15 rad/s]
+                 [raandot i40, 1e-18 rad/s][ndot i32, 1e-27 rad/s^2]
+                 [incl u32, micro-degrees]
+   SAT    (15 B) [2][set u8][idx u8][norad u32][t0 u32, unix s]
+                 [raan0 u32, 2 pi / 2^32 rad]
+   COMMIT ( 6 B) [3][set u8][crc32 u32 over PLANE, SAT 0..n-1]
+ A new set id restarts the staging. Elements are public: accepted over
+ LoRaWAN, the direct radio and the BLE config tunnel. Firmware that
+ predates it logs an unknown command. Fw gate: HUB_ELEMENTS_MIN_FW_BUILD
+ (collarID_thread, set at merge).
+ 2026-12-13: 35, as CMD_REFORMAT_CARD took 34 on main first. old: = 34 */
+    COMMAND_TYPE_CMD_HUBBLE_ELEMENTS = 35
 } command_type_t;
 
 /* ---- Lost-mode beacon key set (CMD_BEACON_KEY_SET / _CLEAR) ----
@@ -355,7 +374,16 @@ typedef enum beacon_key_slot {
  counter afresh. Without a wake key a collar ignores roll calls and
  behaves in every other way as before. Firmware that predates the slot
  answers REJECTED_ARG. */
-    BEACON_KEY_SLOT_BEACON_KEY_SLOT_WAKE = 2
+    BEACON_KEY_SLOT_BEACON_KEY_SLOT_WAKE = 2,
+    /* The Hubble network key (2026-12-12, collarID_thread
+ docs/DESIGN_hubble_radio_session.md 7.1): the collar's own AES-256 key
+ for Hubble's satellite and terrestrial networks, handed to the radio
+ only for the length of a session. 32 bytes, in BeaconKeySet.hubble_key
+ (key, field 3, is ignored for this slot). Accepted ONLY over the BLE
+ config tunnel, and only by a collar whose radio reports the Hubble
+ session. Reported as BeaconKeyReport.hubble_gen / hubble_kcv. Fw gate:
+ firmware main build TBD, set at merge. */
+    BEACON_KEY_SLOT_BEACON_KEY_SLOT_HUBBLE = 3
 } beacon_key_slot_t;
 
 /* Struct definitions */
@@ -378,6 +406,7 @@ typedef struct high_fix_params {
     uint32_t sample_interval_sec; /* default 300 */
 } high_fix_params_t;
 
+typedef PB_BYTES_ARRAY_T(32) beacon_key_set_hubble_key_t;
 /* The key set CMD_BEACON_KEY_SET writes (at most 25 B inside the tunnel
  frame; 31 B for the wake slot, which adds group).
  The collar never sees a master: the server derives
@@ -406,6 +435,14 @@ typedef struct beacon_key_set {
  (a clear of the wake slot erases whatever wake key is held). Stored
  with the key and reported in BeaconKeyReport.wake_group. */
     uint32_t group;
+    /* BEACON_KEY_SLOT_HUBBLE only: the collar's AES-256 Hubble key, 32 bytes;
+ the collar refuses any other length, and a frame with more fails to
+ decode (downlink.options max_size; not fixed_length, so a set for the
+ other slots, which leaves it empty, encodes exactly as before).
+ Write-only like key, never echoed, and an all-zero key is refused. BLE
+ tunnel only: with it a set is about 40 B, over the 33 B LoRaWAN floor.
+ Ignored for the other slots. */
+    beacon_key_set_hubble_key_t hubble_key;
 } beacon_key_set_t;
 
 /* Time window for a schedule slot (~4 bytes) */
@@ -586,6 +623,31 @@ typedef struct config_zone {
     uint32_t dst;
 } config_zone_t;
 
+/* Satellite reports (Mk III; 2026-12-15, collarID_thread
+ docs/DESIGN_hubble_productization.md section 4). The six CONFIG.CSV keys
+ hubble_* with the same values and ranges (contracts/collarid_contracts.json
+ "hubble"), one field each; an absent field keeps the collar's value.
+ Staged and applied at COMMIT. A value outside its range refuses the whole
+ transaction (rule 17, SCHED_RAIL_BAD_HUBBLE_SETTINGS), unlike CONFIG.CSV,
+ which holds it to the range: a sender is told, a file cannot be. enabled
+ alone never makes a collar send: it also needs its own key
+ (BEACON_KEY_SLOT_HUBBLE), installed when the CollarID team registers it.
+ Every field set is 12 B, 14 B inside ConfigSystem. */
+typedef struct hubble_settings {
+    bool has_enabled;
+    bool enabled; /* hubble_enabled */
+    bool has_passes;
+    uint32_t passes; /* hubble_passes: 0 = every, 1 = best */
+    bool has_min_elevation_deg;
+    uint32_t min_elevation_deg; /* hubble_min_elevation_deg: 30..90 */
+    bool has_tries;
+    uint32_t tries; /* hubble_tries: 0 = automatic, 1..16 */
+    bool has_payload_bytes;
+    uint32_t payload_bytes; /* hubble_payload_bytes: 13 or 9 */
+    bool has_battery_floor_pct;
+    uint32_t battery_floor_pct; /* hubble_battery_floor_pct: 0 = the default (30), else 15..80 */
+} hubble_settings_t;
+
 /* Global system flags — not per-schedule (~4 bytes) */
 typedef struct config_system {
     bool has_verbose_logging;
@@ -636,6 +698,16 @@ typedef struct config_system {
  field skips it. */
     bool has_battery_saving_band_pct;
     uint32_t battery_saving_band_pct;
+    /* The satellite report settings (2026-12-15; HubbleSettings below). Absent
+ = leave all six alone. In the system fragment of a config REPORT only
+ from a collar whose top board has the satellite radio (Mk III) and whose
+ firmware takes the field; there enabled is always named and the other
+ five only when not at their defaults, to keep the report small (so in a
+ report, absent = the default). Over Bluetooth the collar answers with
+ ble.proto CfgEchoPacket.sat_settings. Firmware that predates the field
+ skips it. Fw gate: firmware main build TBD, set at merge. */
+    bool has_hubble;
+    hubble_settings_t hubble;
 } config_system_t;
 
 /* Geofence definition, delivered through the config transaction one
@@ -932,6 +1004,7 @@ typedef struct config_fragment {
     config_zone_t cfg_zone; /* global, schedule_index ignored (2026-11-23) */
 } config_fragment_t;
 
+typedef PB_BYTES_ARRAY_T(22) downlink_packet_hubble_elements_t;
 /* ---- Main downlink envelope ---- */
 typedef struct downlink_packet {
     uint32_t epoch; /* server UTC epoch for RTC sync */
@@ -1018,6 +1091,10 @@ typedef struct downlink_packet {
     /* CMD_BENCH_WINDOWS (2026-12-07): when the collar opens its own sessions. */
     bool has_bench_windows;
     bench_windows_t bench_windows;
+    /* CMD_HUBBLE_ELEMENTS (2026-12-12): one element record (PLANE, SAT or
+ COMMIT, see the command), at most 22 B. */
+    bool has_hubble_elements;
+    downlink_packet_hubble_elements_t hubble_elements;
 } downlink_packet_t;
 
 
@@ -1027,17 +1104,18 @@ extern "C" {
 
 /* Helper constants for enums */
 #define _COMMAND_TYPE_MIN COMMAND_TYPE_CMD_NONE
-#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_REFORMAT_CARD
-#define _COMMAND_TYPE_ARRAYSIZE ((command_type_t)(COMMAND_TYPE_CMD_REFORMAT_CARD+1))
+#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_HUBBLE_ELEMENTS
+#define _COMMAND_TYPE_ARRAYSIZE ((command_type_t)(COMMAND_TYPE_CMD_HUBBLE_ELEMENTS+1))
 
 #define _BEACON_KEY_SLOT_MIN BEACON_KEY_SLOT_BEACON_KEY_SLOT_BEACON
-#define _BEACON_KEY_SLOT_MAX BEACON_KEY_SLOT_BEACON_KEY_SLOT_WAKE
-#define _BEACON_KEY_SLOT_ARRAYSIZE ((beacon_key_slot_t)(BEACON_KEY_SLOT_BEACON_KEY_SLOT_WAKE+1))
+#define _BEACON_KEY_SLOT_MAX BEACON_KEY_SLOT_BEACON_KEY_SLOT_HUBBLE
+#define _BEACON_KEY_SLOT_ARRAYSIZE ((beacon_key_slot_t)(BEACON_KEY_SLOT_BEACON_KEY_SLOT_HUBBLE+1))
 
 
 
 
 #define beacon_key_set_t_slot_ENUMTYPE beacon_key_slot_t
+
 
 
 
@@ -1067,7 +1145,7 @@ extern "C" {
 #define GEO_POINT_INIT_DEFAULT                   {0, 0}
 #define GEOFENCE_DATA_INIT_DEFAULT               {0, 0, {GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT, GEO_POINT_INIT_DEFAULT}, 0}
 #define HIGH_FIX_PARAMS_INIT_DEFAULT             {0, 0}
-#define BEACON_KEY_SET_INIT_DEFAULT              {_BEACON_KEY_SLOT_MIN, 0, {0}, 0}
+#define BEACON_KEY_SET_INIT_DEFAULT              {_BEACON_KEY_SLOT_MIN, 0, {0}, 0, {0, {0}}}
 #define CONFIG_TIME_WINDOW_INIT_DEFAULT          {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_ACCELEROMETER_INIT_DEFAULT        {false, 0, false, 0, false, 0}
 #define CONFIG_MICROPHONE_INIT_DEFAULT           {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
@@ -1077,7 +1155,8 @@ extern "C" {
 #define CONFIG_RADIO_TIMING_INIT_DEFAULT         {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_MORTALITY_INIT_DEFAULT            {false, 0, false, 0, false, 0}
 #define CONFIG_ZONE_INIT_DEFAULT                 {0, 0}
-#define CONFIG_SYSTEM_INIT_DEFAULT               {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
+#define CONFIG_SYSTEM_INIT_DEFAULT               {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, HUBBLE_SETTINGS_INIT_DEFAULT}
+#define HUBBLE_SETTINGS_INIT_DEFAULT             {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GEOFENCE_INIT_DEFAULT             {0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, GEO_POINT_INIT_DEFAULT, false, 0}
 #define SESSION_PARAMS_INIT_DEFAULT              {0, 0, 0}
 #define FIND_MODE_INIT_DEFAULT                   {0, 0}
@@ -1089,11 +1168,11 @@ extern "C" {
 #define TRACK_REQUEST_INIT_DEFAULT               {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_DEFAULT              {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_FRAGMENT_INIT_DEFAULT             {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_DEFAULT, false, CONFIG_ACCELEROMETER_INIT_DEFAULT, false, CONFIG_MICROPHONE_INIT_DEFAULT, false, CONFIG_GPS_INIT_DEFAULT, false, CONFIG_MAGNETOMETER_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_RADIO_TIMING_INIT_DEFAULT, false, CONFIG_SYSTEM_INIT_DEFAULT, false, CONFIG_MORTALITY_INIT_DEFAULT, false, CONFIG_GEOFENCE_INIT_DEFAULT, false, RADIO_SETTINGS_INIT_DEFAULT, false, CONFIG_ZONE_INIT_DEFAULT}
-#define DOWNLINK_PACKET_INIT_DEFAULT             {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_DEFAULT, false, GEOFENCE_DATA_INIT_DEFAULT, false, CONFIG_FRAGMENT_INIT_DEFAULT, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_DEFAULT, false, SESSION_PARAMS_INIT_DEFAULT, false, FIND_MODE_INIT_DEFAULT, false, 0, false, BLE_WINDOW_INIT_DEFAULT, false, LOCATE_NOW_INIT_DEFAULT, false, TRACK_REQUEST_INIT_DEFAULT, false, CARD_SUMMARY_REQUEST_INIT_DEFAULT, false, STORAGE_DRAIN_INIT_DEFAULT, false, BENCH_WINDOWS_INIT_DEFAULT}
+#define DOWNLINK_PACKET_INIT_DEFAULT             {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_DEFAULT, false, GEOFENCE_DATA_INIT_DEFAULT, false, CONFIG_FRAGMENT_INIT_DEFAULT, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_DEFAULT, false, SESSION_PARAMS_INIT_DEFAULT, false, FIND_MODE_INIT_DEFAULT, false, 0, false, BLE_WINDOW_INIT_DEFAULT, false, LOCATE_NOW_INIT_DEFAULT, false, TRACK_REQUEST_INIT_DEFAULT, false, CARD_SUMMARY_REQUEST_INIT_DEFAULT, false, STORAGE_DRAIN_INIT_DEFAULT, false, BENCH_WINDOWS_INIT_DEFAULT, false, {0, {0}}}
 #define GEO_POINT_INIT_ZERO                      {0, 0}
 #define GEOFENCE_DATA_INIT_ZERO                  {0, 0, {GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO}, 0}
 #define HIGH_FIX_PARAMS_INIT_ZERO                {0, 0}
-#define BEACON_KEY_SET_INIT_ZERO                 {_BEACON_KEY_SLOT_MIN, 0, {0}, 0}
+#define BEACON_KEY_SET_INIT_ZERO                 {_BEACON_KEY_SLOT_MIN, 0, {0}, 0, {0, {0}}}
 #define CONFIG_TIME_WINDOW_INIT_ZERO             {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_ACCELEROMETER_INIT_ZERO           {false, 0, false, 0, false, 0}
 #define CONFIG_MICROPHONE_INIT_ZERO              {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
@@ -1103,7 +1182,8 @@ extern "C" {
 #define CONFIG_RADIO_TIMING_INIT_ZERO            {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_MORTALITY_INIT_ZERO               {false, 0, false, 0, false, 0}
 #define CONFIG_ZONE_INIT_ZERO                    {0, 0}
-#define CONFIG_SYSTEM_INIT_ZERO                  {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
+#define CONFIG_SYSTEM_INIT_ZERO                  {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, HUBBLE_SETTINGS_INIT_ZERO}
+#define HUBBLE_SETTINGS_INIT_ZERO                {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GEOFENCE_INIT_ZERO                {0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, GEO_POINT_INIT_ZERO, false, 0}
 #define SESSION_PARAMS_INIT_ZERO                 {0, 0, 0}
 #define FIND_MODE_INIT_ZERO                      {0, 0}
@@ -1115,7 +1195,7 @@ extern "C" {
 #define TRACK_REQUEST_INIT_ZERO                  {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_ZERO                 {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_FRAGMENT_INIT_ZERO                {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_ZERO, false, CONFIG_ACCELEROMETER_INIT_ZERO, false, CONFIG_MICROPHONE_INIT_ZERO, false, CONFIG_GPS_INIT_ZERO, false, CONFIG_MAGNETOMETER_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_RADIO_TIMING_INIT_ZERO, false, CONFIG_SYSTEM_INIT_ZERO, false, CONFIG_MORTALITY_INIT_ZERO, false, CONFIG_GEOFENCE_INIT_ZERO, false, RADIO_SETTINGS_INIT_ZERO, false, CONFIG_ZONE_INIT_ZERO}
-#define DOWNLINK_PACKET_INIT_ZERO                {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_ZERO, false, GEOFENCE_DATA_INIT_ZERO, false, CONFIG_FRAGMENT_INIT_ZERO, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_ZERO, false, SESSION_PARAMS_INIT_ZERO, false, FIND_MODE_INIT_ZERO, false, 0, false, BLE_WINDOW_INIT_ZERO, false, LOCATE_NOW_INIT_ZERO, false, TRACK_REQUEST_INIT_ZERO, false, CARD_SUMMARY_REQUEST_INIT_ZERO, false, STORAGE_DRAIN_INIT_ZERO, false, BENCH_WINDOWS_INIT_ZERO}
+#define DOWNLINK_PACKET_INIT_ZERO                {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_ZERO, false, GEOFENCE_DATA_INIT_ZERO, false, CONFIG_FRAGMENT_INIT_ZERO, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_ZERO, false, SESSION_PARAMS_INIT_ZERO, false, FIND_MODE_INIT_ZERO, false, 0, false, BLE_WINDOW_INIT_ZERO, false, LOCATE_NOW_INIT_ZERO, false, TRACK_REQUEST_INIT_ZERO, false, CARD_SUMMARY_REQUEST_INIT_ZERO, false, STORAGE_DRAIN_INIT_ZERO, false, BENCH_WINDOWS_INIT_ZERO, false, {0, {0}}}
 
 /* Field tags (for use in manual encoding/decoding) */
 #define GEO_POINT_LATITUDE_E7_TAG                1
@@ -1129,6 +1209,7 @@ extern "C" {
 #define BEACON_KEY_SET_GEN_TAG                   2
 #define BEACON_KEY_SET_KEY_TAG                   3
 #define BEACON_KEY_SET_GROUP_TAG                 4
+#define BEACON_KEY_SET_HUBBLE_KEY_TAG            5
 #define CONFIG_TIME_WINDOW_START_HOUR_TAG        1
 #define CONFIG_TIME_WINDOW_END_HOUR_TAG          2
 #define CONFIG_TIME_WINDOW_DAY_MASK_TAG          3
@@ -1173,6 +1254,12 @@ extern "C" {
 #define CONFIG_MORTALITY_TRANSMIT_INTERVAL_MIN_TAG 3
 #define CONFIG_ZONE_STD_QH_TAG                   1
 #define CONFIG_ZONE_DST_TAG                      2
+#define HUBBLE_SETTINGS_ENABLED_TAG              1
+#define HUBBLE_SETTINGS_PASSES_TAG               2
+#define HUBBLE_SETTINGS_MIN_ELEVATION_DEG_TAG    3
+#define HUBBLE_SETTINGS_TRIES_TAG                4
+#define HUBBLE_SETTINGS_PAYLOAD_BYTES_TAG        5
+#define HUBBLE_SETTINGS_BATTERY_FLOOR_PCT_TAG    6
 #define CONFIG_SYSTEM_VERBOSE_LOGGING_TAG        1
 #define CONFIG_SYSTEM_ENABLE_RESET_ON_ERROR_TAG  2
 #define CONFIG_SYSTEM_SPECIAL_MODE_TAG           3
@@ -1180,6 +1267,7 @@ extern "C" {
 #define CONFIG_SYSTEM_BATTERY_HIBERNATE_PCT_TAG  5
 #define CONFIG_SYSTEM_BATTERY_RESUME_PCT_TAG     6
 #define CONFIG_SYSTEM_BATTERY_SAVING_BAND_PCT_TAG 7
+#define CONFIG_SYSTEM_HUBBLE_TAG                 8
 #define CONFIG_GEOFENCE_FENCE_ID_TAG             1
 #define CONFIG_GEOFENCE_ACTION_TAG               2
 #define CONFIG_GEOFENCE_ZONE_SLOT_TAG            3
@@ -1268,6 +1356,7 @@ extern "C" {
 #define DOWNLINK_PACKET_CARD_SUMMARY_TAG         18
 #define DOWNLINK_PACKET_STORAGE_DRAIN_TAG        19
 #define DOWNLINK_PACKET_BENCH_WINDOWS_TAG        20
+#define DOWNLINK_PACKET_HUBBLE_ELEMENTS_TAG      21
 
 /* Struct field encoding specification for nanopb */
 #define GEO_POINT_FIELDLIST(X, a) \
@@ -1294,7 +1383,8 @@ X(a, STATIC,   SINGULAR, UINT32,   sample_interval_sec,   2)
 X(a, STATIC,   SINGULAR, UENUM,    slot,              1) \
 X(a, STATIC,   SINGULAR, UINT32,   gen,               2) \
 X(a, STATIC,   SINGULAR, FIXED_LENGTH_BYTES, key,               3) \
-X(a, STATIC,   SINGULAR, UINT32,   group,             4)
+X(a, STATIC,   SINGULAR, UINT32,   group,             4) \
+X(a, STATIC,   SINGULAR, BYTES,    hubble_key,        5)
 #define BEACON_KEY_SET_CALLBACK NULL
 #define BEACON_KEY_SET_DEFAULT NULL
 
@@ -1385,9 +1475,21 @@ X(a, STATIC,   OPTIONAL, UINT32,   special_mode,      3) \
 X(a, STATIC,   OPTIONAL, UINT32,   schedules_count,   4) \
 X(a, STATIC,   OPTIONAL, UINT32,   battery_hibernate_pct,   5) \
 X(a, STATIC,   OPTIONAL, UINT32,   battery_resume_pct,   6) \
-X(a, STATIC,   OPTIONAL, UINT32,   battery_saving_band_pct,   7)
+X(a, STATIC,   OPTIONAL, UINT32,   battery_saving_band_pct,   7) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  hubble,            8)
 #define CONFIG_SYSTEM_CALLBACK NULL
 #define CONFIG_SYSTEM_DEFAULT NULL
+#define config_system_t_hubble_MSGTYPE hubble_settings_t
+
+#define HUBBLE_SETTINGS_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, BOOL,     enabled,           1) \
+X(a, STATIC,   OPTIONAL, UINT32,   passes,            2) \
+X(a, STATIC,   OPTIONAL, UINT32,   min_elevation_deg,   3) \
+X(a, STATIC,   OPTIONAL, UINT32,   tries,             4) \
+X(a, STATIC,   OPTIONAL, UINT32,   payload_bytes,     5) \
+X(a, STATIC,   OPTIONAL, UINT32,   battery_floor_pct,   6)
+#define HUBBLE_SETTINGS_CALLBACK NULL
+#define HUBBLE_SETTINGS_DEFAULT NULL
 
 #define CONFIG_GEOFENCE_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   fence_id,          1) \
@@ -1536,7 +1638,8 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  locate,           16) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  track,            17) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  card_summary,     18) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  storage_drain,    19) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  bench_windows,    20)
+X(a, STATIC,   OPTIONAL, MESSAGE,  bench_windows,    20) \
+X(a, STATIC,   OPTIONAL, BYTES,    hubble_elements,  21)
 #define DOWNLINK_PACKET_CALLBACK NULL
 #define DOWNLINK_PACKET_DEFAULT NULL
 #define downlink_packet_t_high_fix_params_MSGTYPE high_fix_params_t
@@ -1566,6 +1669,7 @@ extern const pb_msgdesc_t config_radio_timing_t_msg;
 extern const pb_msgdesc_t config_mortality_t_msg;
 extern const pb_msgdesc_t config_zone_t_msg;
 extern const pb_msgdesc_t config_system_t_msg;
+extern const pb_msgdesc_t hubble_settings_t_msg;
 extern const pb_msgdesc_t config_geofence_t_msg;
 extern const pb_msgdesc_t session_params_t_msg;
 extern const pb_msgdesc_t find_mode_t_msg;
@@ -1594,6 +1698,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define CONFIG_MORTALITY_FIELDS &config_mortality_t_msg
 #define CONFIG_ZONE_FIELDS &config_zone_t_msg
 #define CONFIG_SYSTEM_FIELDS &config_system_t_msg
+#define HUBBLE_SETTINGS_FIELDS &hubble_settings_t_msg
 #define CONFIG_GEOFENCE_FIELDS &config_geofence_t_msg
 #define SESSION_PARAMS_FIELDS &session_params_t_msg
 #define FIND_MODE_FIELDS &find_mode_t_msg
@@ -1608,12 +1713,12 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define DOWNLINK_PACKET_FIELDS &downlink_packet_t_msg
 
 /* Maximum encoded size of messages (where known) */
-#define BEACON_KEY_SET_SIZE                      32
+#define BEACON_KEY_SET_SIZE                      66
 #define BENCH_WINDOWS_SIZE                       18
 #define BLE_WINDOW_SIZE                          154
 #define CARD_SUMMARY_REQUEST_SIZE                12
 #define CONFIG_ACCELEROMETER_SIZE                14
-#define CONFIG_FRAGMENT_SIZE                     483
+#define CONFIG_FRAGMENT_SIZE                     517
 #define CONFIG_GEOFENCE_SIZE                     86
 #define CONFIG_GPS_SIZE                          44
 #define CONFIG_MAGNETOMETER_SIZE                 14
@@ -1621,14 +1726,15 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define CONFIG_MORTALITY_SIZE                    14
 #define CONFIG_RADIO_TIMING_SIZE                 33
 #define CONFIG_SAMPLING_SIZE                     8
-#define CONFIG_SYSTEM_SIZE                       34
+#define CONFIG_SYSTEM_SIZE                       68
 #define CONFIG_TIME_WINDOW_SIZE                  32
 #define CONFIG_ZONE_SIZE                         12
-#define DOWNLINK_PACKET_SIZE                     1053
+#define DOWNLINK_PACKET_SIZE                     1146
 #define FIND_MODE_SIZE                           12
 #define GEOFENCE_DATA_SIZE                       200
 #define GEO_POINT_SIZE                           22
 #define HIGH_FIX_PARAMS_SIZE                     12
+#define HUBBLE_SETTINGS_SIZE                     32
 #define LOCATE_NOW_SIZE                          6
 #define RADIO_SETTINGS_SIZE                      82
 #define SESSION_PARAMS_SIZE                      18

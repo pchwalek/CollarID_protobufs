@@ -48,6 +48,9 @@ PB_BIND(CONFIG_ZONE, config_zone_t, AUTO)
 PB_BIND(CONFIG_SYSTEM, config_system_t, AUTO)
 
 
+PB_BIND(HUBBLE_SETTINGS, hubble_settings_t, AUTO)
+
+
 PB_BIND(CONFIG_GEOFENCE, config_geofence_t, AUTO)
 
 
