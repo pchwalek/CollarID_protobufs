@@ -713,6 +713,45 @@ message ConfigGeofence {
   optional bool consumed = 12;             // report only: detach fence has fired
 }
 
+// ---- Schedules for a place (2026-12-15) ----
+// collarID_thread docs/DESIGN_location_schedules.md. Up to 4 places, each
+// with up to 4 time slots of its own and one or more areas (8 in all, 3 to
+// 24 corners each). Inside a place its first slot covering the hour runs; an
+// hour none covers runs the base schedule. One transaction carries one
+// place, whole: a commit replaces the place. Only for a collar that reports
+// PacketHeader.features bit 0. A collar without it drops these fields.
+//
+// Every fragment of a place carries schedule_index = place_id x 8 + slot
+// (place_id 1..4, slot 0..3; 7 in place of the slot for cfg_place and
+// place_area), the numbers of PacketHeader.place_state. A collar that
+// predates places refuses an index of 5 or more and writes nothing, so a
+// place can never land in its base schedule;
+// it still counts the fragment as received and would confirm the
+// transaction, so "confirmed" means the collar reported the place back.
+message ConfigPlace {
+  optional uint32 order      = 1;  // 0 = first; where two places overlap, the lower order wins
+  optional bool   on         = 2;  // false = kept, not followed (a place sent as two transactions)
+  optional uint32 slot_count = 3;  // 1..4
+  optional uint32 area_count = 4;  // 1..8
+  optional uint32 max_hacc_m = 5;  // a position with a larger error is ignored; 0 = no limit
+  optional bool   remove     = 6;  // true = delete the place; every other field is ignored
+}
+
+// One packed area, the bytes ConfigFragment.place_area carries in pieces.
+// Little endian; codec and vectors: reference/place_area.py,
+// test_vectors/place_area_v1.json.
+//   0..3   int32  south-west corner latitude,  1e-5 degree
+//   4..7   int32  south-west corner longitude, 1e-5 degree
+//   8..9   uint16 height, 1e-4 degree
+//   10..11 uint16 width,  1e-4 degree
+//   12     uint8  corners - 3 (bits 0-4), offset size (bits 5-6: 0 = 8 bits,
+//                 1 = 10, 2 = 12), bit 7 = 0
+//   13..   per corner, latitude then longitude: an offset of that many bits,
+//          least significant bit first, as a fraction of the height or width
+//          (0 = the south or west edge, all ones = the north or east edge);
+//          the spare bits of the last byte are 0
+// At most 85 bytes (24 corners, 12 bits).
+
 // ---- Config fragment wrapper ----
 // Pairs a schedule slot index with one or more sensor/system configs.
 // fragment_index and fragment_total enable integrity checking on commit.
@@ -945,6 +984,19 @@ message ConfigFragment {
   // end it). The rails refuse a change that leaves no radio enabled.
   optional RadioSettings       cfg_radio         = 16;
   optional ConfigZone          cfg_zone          = 17;  // global, schedule_index ignored (2026-11-23)
+  // Schedules for a place (ConfigPlace above), schedule_index as there.
+  optional ConfigPlace         cfg_place         = 18;
+  // A piece of a packed area: the first byte is the area's index in the place
+  // (0..7) x 16 + the piece's number (0..14), the rest is the piece. Every
+  // piece but the last holds 15 bytes of the area (the most that fits the
+  // slowest link), so piece n starts at byte 15 x n; over Bluetooth too. The
+  // area's length follows from its byte 12.
+  optional bytes               place_area        = 19;
+  // A place's slot starts as a copy of base slot (copy_base - 1), as the base
+  // is when the transaction commits; the settings in this and the slot's
+  // other fragments then replace the copied ones, whatever order they arrive
+  // in. Absent = the slot starts empty, every sensor off.
+  optional uint32              copy_base         = 20;
 }
 
 // ---- Main downlink envelope ----

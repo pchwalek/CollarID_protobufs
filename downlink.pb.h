@@ -743,6 +743,36 @@ typedef struct config_geofence {
     bool consumed; /* report only: detach fence has fired */
 } config_geofence_t;
 
+/* ---- Schedules for a place (2026-12-15) ----
+ collarID_thread docs/DESIGN_location_schedules.md. Up to 4 places, each
+ with up to 4 time slots of its own and one or more areas (8 in all, 3 to
+ 24 corners each). Inside a place its first slot covering the hour runs; an
+ hour none covers runs the base schedule. One transaction carries one
+ place, whole: a commit replaces the place. Only for a collar that reports
+ PacketHeader.features bit 0. A collar without it drops these fields.
+
+ Every fragment of a place carries schedule_index = place_id x 8 + slot
+ (place_id 1..4, slot 0..3; 7 in place of the slot for cfg_place and
+ place_area), the numbers of PacketHeader.place_state. A collar that
+ predates places refuses an index of 5 or more and writes nothing, so a
+ place can never land in its base schedule;
+ it still counts the fragment as received and would confirm the
+ transaction, so "confirmed" means the collar reported the place back. */
+typedef struct config_place {
+    bool has_order;
+    uint32_t order; /* 0 = first; where two places overlap, the lower order wins */
+    bool has_on;
+    bool on; /* false = kept, not followed (a place sent as two transactions) */
+    bool has_slot_count;
+    uint32_t slot_count; /* 1..4 */
+    bool has_area_count;
+    uint32_t area_count; /* 1..8 */
+    bool has_max_hacc_m;
+    uint32_t max_hacc_m; /* a position with a larger error is ignored; 0 = no limit */
+    bool has_remove;
+    bool remove; /* true = delete the place; every other field is ignored */
+} config_place_t;
+
 /* ---- Config fragment wrapper ----
  Pairs a schedule slot index with one or more sensor/system configs.
  fragment_index and fragment_total enable integrity checking on commit.
@@ -966,6 +996,7 @@ typedef struct radio_settings {
     uint32_t frequency_khz;
 } radio_settings_t;
 
+typedef PB_BYTES_ARRAY_T(16) config_fragment_place_area_t;
 typedef struct config_fragment {
     uint32_t schedule_index; /* target schedule slot (0-4) */
     uint32_t fragment_index; /* 0-based index of this fragment in the transaction */
@@ -1002,6 +1033,22 @@ typedef struct config_fragment {
     radio_settings_t cfg_radio;
     bool has_cfg_zone;
     config_zone_t cfg_zone; /* global, schedule_index ignored (2026-11-23) */
+    /* Schedules for a place (ConfigPlace above), schedule_index as there. */
+    bool has_cfg_place;
+    config_place_t cfg_place;
+    /* A piece of a packed area: the first byte is the area's index in the place
+ (0..7) x 16 + the piece's number (0..14), the rest is the piece. Every
+ piece but the last holds 15 bytes of the area (the most that fits the
+ slowest link), so piece n starts at byte 15 x n; over Bluetooth too. The
+ area's length follows from its byte 12. */
+    bool has_place_area;
+    config_fragment_place_area_t place_area;
+    /* A place's slot starts as a copy of base slot (copy_base - 1), as the base
+ is when the transaction commits; the settings in this and the slot's
+ other fragments then replace the copied ones, whatever order they arrive
+ in. Absent = the slot starts empty, every sensor off. */
+    bool has_copy_base;
+    uint32_t copy_base;
 } config_fragment_t;
 
 typedef PB_BYTES_ARRAY_T(22) downlink_packet_hubble_elements_t;
@@ -1138,6 +1185,7 @@ extern "C" {
 
 
 
+
 #define downlink_packet_t_command_ENUMTYPE command_type_t
 
 
@@ -1158,6 +1206,7 @@ extern "C" {
 #define CONFIG_SYSTEM_INIT_DEFAULT               {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, HUBBLE_SETTINGS_INIT_DEFAULT}
 #define HUBBLE_SETTINGS_INIT_DEFAULT             {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GEOFENCE_INIT_DEFAULT             {0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, GEO_POINT_INIT_DEFAULT, false, 0}
+#define CONFIG_PLACE_INIT_DEFAULT                {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define SESSION_PARAMS_INIT_DEFAULT              {0, 0, 0}
 #define FIND_MODE_INIT_DEFAULT                   {0, 0}
 #define BLE_WINDOW_INIT_DEFAULT                  {0, {0}, 0, 0, 0, 0, {0}, 0, {0}}
@@ -1167,7 +1216,7 @@ extern "C" {
 #define CARD_SUMMARY_REQUEST_INIT_DEFAULT        {0, 0}
 #define TRACK_REQUEST_INIT_DEFAULT               {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_DEFAULT              {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
-#define CONFIG_FRAGMENT_INIT_DEFAULT             {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_DEFAULT, false, CONFIG_ACCELEROMETER_INIT_DEFAULT, false, CONFIG_MICROPHONE_INIT_DEFAULT, false, CONFIG_GPS_INIT_DEFAULT, false, CONFIG_MAGNETOMETER_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_RADIO_TIMING_INIT_DEFAULT, false, CONFIG_SYSTEM_INIT_DEFAULT, false, CONFIG_MORTALITY_INIT_DEFAULT, false, CONFIG_GEOFENCE_INIT_DEFAULT, false, RADIO_SETTINGS_INIT_DEFAULT, false, CONFIG_ZONE_INIT_DEFAULT}
+#define CONFIG_FRAGMENT_INIT_DEFAULT             {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_DEFAULT, false, CONFIG_ACCELEROMETER_INIT_DEFAULT, false, CONFIG_MICROPHONE_INIT_DEFAULT, false, CONFIG_GPS_INIT_DEFAULT, false, CONFIG_MAGNETOMETER_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_SAMPLING_INIT_DEFAULT, false, CONFIG_RADIO_TIMING_INIT_DEFAULT, false, CONFIG_SYSTEM_INIT_DEFAULT, false, CONFIG_MORTALITY_INIT_DEFAULT, false, CONFIG_GEOFENCE_INIT_DEFAULT, false, RADIO_SETTINGS_INIT_DEFAULT, false, CONFIG_ZONE_INIT_DEFAULT, false, CONFIG_PLACE_INIT_DEFAULT, false, {0, {0}}, false, 0}
 #define DOWNLINK_PACKET_INIT_DEFAULT             {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_DEFAULT, false, GEOFENCE_DATA_INIT_DEFAULT, false, CONFIG_FRAGMENT_INIT_DEFAULT, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_DEFAULT, false, SESSION_PARAMS_INIT_DEFAULT, false, FIND_MODE_INIT_DEFAULT, false, 0, false, BLE_WINDOW_INIT_DEFAULT, false, LOCATE_NOW_INIT_DEFAULT, false, TRACK_REQUEST_INIT_DEFAULT, false, CARD_SUMMARY_REQUEST_INIT_DEFAULT, false, STORAGE_DRAIN_INIT_DEFAULT, false, BENCH_WINDOWS_INIT_DEFAULT, false, {0, {0}}}
 #define GEO_POINT_INIT_ZERO                      {0, 0}
 #define GEOFENCE_DATA_INIT_ZERO                  {0, 0, {GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO, GEO_POINT_INIT_ZERO}, 0}
@@ -1185,6 +1234,7 @@ extern "C" {
 #define CONFIG_SYSTEM_INIT_ZERO                  {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, HUBBLE_SETTINGS_INIT_ZERO}
 #define HUBBLE_SETTINGS_INIT_ZERO                {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define CONFIG_GEOFENCE_INIT_ZERO                {0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, GEO_POINT_INIT_ZERO, false, 0}
+#define CONFIG_PLACE_INIT_ZERO                   {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define SESSION_PARAMS_INIT_ZERO                 {0, 0, 0}
 #define FIND_MODE_INIT_ZERO                      {0, 0}
 #define BLE_WINDOW_INIT_ZERO                     {0, {0}, 0, 0, 0, 0, {0}, 0, {0}}
@@ -1194,7 +1244,7 @@ extern "C" {
 #define CARD_SUMMARY_REQUEST_INIT_ZERO           {0, 0}
 #define TRACK_REQUEST_INIT_ZERO                  {0, 0, 0, 0}
 #define RADIO_SETTINGS_INIT_ZERO                 {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
-#define CONFIG_FRAGMENT_INIT_ZERO                {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_ZERO, false, CONFIG_ACCELEROMETER_INIT_ZERO, false, CONFIG_MICROPHONE_INIT_ZERO, false, CONFIG_GPS_INIT_ZERO, false, CONFIG_MAGNETOMETER_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_RADIO_TIMING_INIT_ZERO, false, CONFIG_SYSTEM_INIT_ZERO, false, CONFIG_MORTALITY_INIT_ZERO, false, CONFIG_GEOFENCE_INIT_ZERO, false, RADIO_SETTINGS_INIT_ZERO, false, CONFIG_ZONE_INIT_ZERO}
+#define CONFIG_FRAGMENT_INIT_ZERO                {0, 0, 0, false, CONFIG_TIME_WINDOW_INIT_ZERO, false, CONFIG_ACCELEROMETER_INIT_ZERO, false, CONFIG_MICROPHONE_INIT_ZERO, false, CONFIG_GPS_INIT_ZERO, false, CONFIG_MAGNETOMETER_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_SAMPLING_INIT_ZERO, false, CONFIG_RADIO_TIMING_INIT_ZERO, false, CONFIG_SYSTEM_INIT_ZERO, false, CONFIG_MORTALITY_INIT_ZERO, false, CONFIG_GEOFENCE_INIT_ZERO, false, RADIO_SETTINGS_INIT_ZERO, false, CONFIG_ZONE_INIT_ZERO, false, CONFIG_PLACE_INIT_ZERO, false, {0, {0}}, false, 0}
 #define DOWNLINK_PACKET_INIT_ZERO                {0, _COMMAND_TYPE_MIN, false, HIGH_FIX_PARAMS_INIT_ZERO, false, GEOFENCE_DATA_INIT_ZERO, false, CONFIG_FRAGMENT_INIT_ZERO, false, 0, false, 0, false, 0, false, 0, false, 0, false, BEACON_KEY_SET_INIT_ZERO, false, SESSION_PARAMS_INIT_ZERO, false, FIND_MODE_INIT_ZERO, false, 0, false, BLE_WINDOW_INIT_ZERO, false, LOCATE_NOW_INIT_ZERO, false, TRACK_REQUEST_INIT_ZERO, false, CARD_SUMMARY_REQUEST_INIT_ZERO, false, STORAGE_DRAIN_INIT_ZERO, false, BENCH_WINDOWS_INIT_ZERO, false, {0, {0}}}
 
 /* Field tags (for use in manual encoding/decoding) */
@@ -1280,6 +1330,12 @@ extern "C" {
 #define CONFIG_GEOFENCE_VERTEX_INDEX_TAG         10
 #define CONFIG_GEOFENCE_VERTEX_TAG               11
 #define CONFIG_GEOFENCE_CONSUMED_TAG             12
+#define CONFIG_PLACE_ORDER_TAG                   1
+#define CONFIG_PLACE_ON_TAG                      2
+#define CONFIG_PLACE_SLOT_COUNT_TAG              3
+#define CONFIG_PLACE_AREA_COUNT_TAG              4
+#define CONFIG_PLACE_MAX_HACC_M_TAG              5
+#define CONFIG_PLACE_REMOVE_TAG                  6
 #define SESSION_PARAMS_MAX_S_TAG                 1
 #define SESSION_PARAMS_IDLE_S_TAG                2
 #define SESSION_PARAMS_MIN_SF_TAG                3
@@ -1336,6 +1392,9 @@ extern "C" {
 #define CONFIG_FRAGMENT_CFG_GEOFENCE_TAG         15
 #define CONFIG_FRAGMENT_CFG_RADIO_TAG            16
 #define CONFIG_FRAGMENT_CFG_ZONE_TAG             17
+#define CONFIG_FRAGMENT_CFG_PLACE_TAG            18
+#define CONFIG_FRAGMENT_PLACE_AREA_TAG           19
+#define CONFIG_FRAGMENT_COPY_BASE_TAG            20
 #define DOWNLINK_PACKET_EPOCH_TAG                1
 #define DOWNLINK_PACKET_COMMAND_TAG              2
 #define DOWNLINK_PACKET_HIGH_FIX_PARAMS_TAG      3
@@ -1508,6 +1567,16 @@ X(a, STATIC,   OPTIONAL, BOOL,     consumed,         12)
 #define CONFIG_GEOFENCE_DEFAULT NULL
 #define config_geofence_t_vertex_MSGTYPE geo_point_t
 
+#define CONFIG_PLACE_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, UINT32,   order,             1) \
+X(a, STATIC,   OPTIONAL, BOOL,     on,                2) \
+X(a, STATIC,   OPTIONAL, UINT32,   slot_count,        3) \
+X(a, STATIC,   OPTIONAL, UINT32,   area_count,        4) \
+X(a, STATIC,   OPTIONAL, UINT32,   max_hacc_m,        5) \
+X(a, STATIC,   OPTIONAL, BOOL,     remove,            6)
+#define CONFIG_PLACE_CALLBACK NULL
+#define CONFIG_PLACE_DEFAULT NULL
+
 #define SESSION_PARAMS_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   max_s,             1) \
 X(a, STATIC,   SINGULAR, UINT32,   idle_s,            2) \
@@ -1600,7 +1669,10 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_system,       13) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_mortality,    14) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_geofence,     15) \
 X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_radio,        16) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_zone,         17)
+X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_zone,         17) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_place,        18) \
+X(a, STATIC,   OPTIONAL, BYTES,    place_area,       19) \
+X(a, STATIC,   OPTIONAL, UINT32,   copy_base,        20)
 #define CONFIG_FRAGMENT_CALLBACK NULL
 #define CONFIG_FRAGMENT_DEFAULT NULL
 #define config_fragment_t_cfg_time_window_MSGTYPE config_time_window_t
@@ -1617,6 +1689,7 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  cfg_zone,         17)
 #define config_fragment_t_cfg_geofence_MSGTYPE config_geofence_t
 #define config_fragment_t_cfg_radio_MSGTYPE radio_settings_t
 #define config_fragment_t_cfg_zone_MSGTYPE config_zone_t
+#define config_fragment_t_cfg_place_MSGTYPE config_place_t
 
 #define DOWNLINK_PACKET_FIELDLIST(X, a) \
 X(a, STATIC,   SINGULAR, UINT32,   epoch,             1) \
@@ -1671,6 +1744,7 @@ extern const pb_msgdesc_t config_zone_t_msg;
 extern const pb_msgdesc_t config_system_t_msg;
 extern const pb_msgdesc_t hubble_settings_t_msg;
 extern const pb_msgdesc_t config_geofence_t_msg;
+extern const pb_msgdesc_t config_place_t_msg;
 extern const pb_msgdesc_t session_params_t_msg;
 extern const pb_msgdesc_t find_mode_t_msg;
 extern const pb_msgdesc_t ble_window_t_msg;
@@ -1700,6 +1774,7 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define CONFIG_SYSTEM_FIELDS &config_system_t_msg
 #define HUBBLE_SETTINGS_FIELDS &hubble_settings_t_msg
 #define CONFIG_GEOFENCE_FIELDS &config_geofence_t_msg
+#define CONFIG_PLACE_FIELDS &config_place_t_msg
 #define SESSION_PARAMS_FIELDS &session_params_t_msg
 #define FIND_MODE_FIELDS &find_mode_t_msg
 #define BLE_WINDOW_FIELDS &ble_window_t_msg
@@ -1718,18 +1793,19 @@ extern const pb_msgdesc_t downlink_packet_t_msg;
 #define BLE_WINDOW_SIZE                          154
 #define CARD_SUMMARY_REQUEST_SIZE                12
 #define CONFIG_ACCELEROMETER_SIZE                14
-#define CONFIG_FRAGMENT_SIZE                     517
+#define CONFIG_FRAGMENT_SIZE                     574
 #define CONFIG_GEOFENCE_SIZE                     86
 #define CONFIG_GPS_SIZE                          44
 #define CONFIG_MAGNETOMETER_SIZE                 14
 #define CONFIG_MICROPHONE_SIZE                   46
 #define CONFIG_MORTALITY_SIZE                    14
+#define CONFIG_PLACE_SIZE                        28
 #define CONFIG_RADIO_TIMING_SIZE                 33
 #define CONFIG_SAMPLING_SIZE                     8
 #define CONFIG_SYSTEM_SIZE                       68
 #define CONFIG_TIME_WINDOW_SIZE                  32
 #define CONFIG_ZONE_SIZE                         12
-#define DOWNLINK_PACKET_SIZE                     1146
+#define DOWNLINK_PACKET_SIZE                     1203
 #define FIND_MODE_SIZE                           12
 #define GEOFENCE_DATA_SIZE                       200
 #define GEO_POINT_SIZE                           22

@@ -82,7 +82,8 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"#define DOWNLINK_PACKET_HUBBLE_ELEMENTS_TAG\s+21\b")
         self.assertRegex(h, r"#define BEACON_KEY_SET_SIZE\s+66\b")
         # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1203\b")
 
     def test_ble_header(self):
         h = read("ble.pb.h")

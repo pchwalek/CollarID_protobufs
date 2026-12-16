@@ -93,6 +93,18 @@ message PacketHeader {
   // count", never "not listening". 3 B on air when sent. The server adds
   // them up per collar. Absent on firmware that predates listening.
   optional uint32 wake_slow_hours = 17;
+
+  // Schedules for a place (2026-12-15, downlink.proto ConfigPlace).
+  // place_state: what the collar is following now. 0 = the base schedule;
+  // place_id x 8 + slot (0..3) = that slot of the place; place_id x 8 + 7 =
+  // inside the place, no slot of it covers this hour, the base runs. Absent =
+  // the collar holds no places. 3 B.
+  optional uint32 place_state = 18;
+  // features: what this collar can do that its build number cannot tell,
+  // because the main software is the same whatever the radio. Bit 0 = follows
+  // schedules for a place. Sent on the first reports after a start and once a
+  // day; absent = not said on this report, never "no". 3 B.
+  optional uint32 features = 19;
 }
 
 // ---- GPS ----

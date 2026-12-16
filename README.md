@@ -508,3 +508,20 @@ checks that every allocated bit fits the 5 B the uplink budget reserves for
 the word (`reference/GPS_BLOCK_V1.md`): bit 13 is the last bit that does;
 bits 14 to 21 are its named exceptions (`OVER_BUDGET_OK`; 19 to 21 are never on
 LoRaWAN).
+
+## Schedules for a place (2026-12-15)
+
+Up to 4 places per collar, each with up to 4 time slots of its own and one or
+more areas (8 in all, 24 corners each). Design: collarID_thread
+`docs/DESIGN_location_schedules.md`. `ConfigFragment.schedule_index` = place id
+x 8 + slot (slot 7 = the place itself); `cfg_place`, `place_area` (pieces of 15
+bytes) and `copy_base` in `downlink.proto`; `PacketHeader.place_state` and
+`features` in `common.proto`. An older collar drops these parts but still counts
+them as received: send them only to a collar whose `features` has bit 0, and
+take a place as confirmed only when the collar reports it.
+
+* `reference/place_area.py`: the packed area, reference codec (integers only,
+  standard library; `--check` compares the vectors).
+* `test_vectors/place_area_v1.json`: good and refused areas for every codec.
+
+Tests: `cd reference && python3 -m unittest test_place_contract`.

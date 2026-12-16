@@ -914,13 +914,13 @@ extern const pb_msgdesc_t message_packet_t_msg;
 #define BEACON_KEY_STATUS_SIZE                   23
 #define CARD_SUMMARY_SIZE                        193
 #define CONFIG_PACKET_SIZE                       16
-#define CONFIG_REPORT_SIZE                       544
+#define CONFIG_REPORT_SIZE                       601
 #define DEPLOYMENT_SIZE                          1908
 #define ENV_DATA_SIZE                            41
 #define ERROR_FLAGS_SIZE                         6
 #define FIX_INVENTORY_SIZE                       18
 #define GPS_DATA_2_SIZE                          52
-#define MESSAGE_PACKET_SIZE                      2642
+#define MESSAGE_PACKET_SIZE                      2713
 #define METADATA_SIZE                            5
 #define PARTICULATE_DATA_SIZE                    24
 #define RADIO_INFO_SIZE                          33

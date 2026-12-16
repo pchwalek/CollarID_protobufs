@@ -115,7 +115,8 @@ class GeneratedC(unittest.TestCase):
         # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
         # old: 1053 (2026-12-12: BeaconKeySet.hubble_key and DownlinkPacket.hubble_elements took it to 1112)
         # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1203\b")
 
     def test_ble_header(self):
         h = read("ble.pb.h")

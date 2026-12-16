@@ -212,7 +212,8 @@ class GeneratedC(unittest.TestCase):
         # old: 1032 (2026-12-07: DownlinkPacket.bench_windows, CMD_BENCH_WINDOWS, took it to 1053)
         # old: 1053 (2026-12-12: BeaconKeySet.hubble_key and DownlinkPacket.hubble_elements took it to 1112)
         # old: self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
-        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        self.assertRegex(read("downlink.pb.h"), r"#define DOWNLINK_PACKET_SIZE\s+1203\b")
         for f in ("uint32_t image_len;", "pb_byte_t image_sha256[32];", "uint32_t image_build;",
                   "pb_byte_t image_sig[64];"):
             self.assertIn(f, s)

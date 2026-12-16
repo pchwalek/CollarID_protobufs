@@ -129,16 +129,19 @@ class GeneratedC(unittest.TestCase):
                          r"OPTIONAL, BOOL,\s+yearly,\s+6\)")
         # old: 30 / 481 / 1030
         # old: for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 483),   (before ConfigSystem.hubble, 2026-12-15)
-        for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 517),
+        # old (before schedules for a place, 2026-12-15): for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 517),
+        for macro, size in (("CONFIG_TIME_WINDOW_SIZE", 32), ("CONFIG_FRAGMENT_SIZE", 574),
                             # old: ("DOWNLINK_PACKET_SIZE", 1112)):   # old: 1032 (before bench_windows, 2026-12-07); 1053 (before the Hubble key and elements, 2026-12-12)   (before SatelliteSettings and ConfigSystem.hubble, 2026-12-15)
-                            ("DOWNLINK_PACKET_SIZE", 1146)):   # old: 1032 (before bench_windows, 2026-12-07); 1053 (before the Hubble key and elements, 2026-12-12)
+                            # old (before schedules for a place, 2026-12-15): ("DOWNLINK_PACKET_SIZE", 1146)):
+                            ("DOWNLINK_PACKET_SIZE", 1203)):   # old: 1032 (before bench_windows, 2026-12-07); 1053 (before the Hubble key and elements, 2026-12-12)
             self.assertRegex(h, r"#define %s\s+%d\b" % (macro, size))
         # message.proto carries a ConfigFragment in the collar's report: its
         # bounds follow (message.pb.h regenerated). old: 508 / 2586
         m = read("message.pb.h")
         # old: MESSAGE_PACKET_SIZE 2588 (before Deployment.fix_inventory, 2026-12-11: 20 B)
         # old (before ConfigSystem.hubble, 2026-12-15): for macro, size in (("CONFIG_REPORT_SIZE", 510), ("MESSAGE_PACKET_SIZE", 2608)):
-        for macro, size in (("CONFIG_REPORT_SIZE", 544), ("MESSAGE_PACKET_SIZE", 2642)):
+        # old (before schedules for a place, 2026-12-15): for macro, size in (("CONFIG_REPORT_SIZE", 544), ("MESSAGE_PACKET_SIZE", 2642)):
+        for macro, size in (("CONFIG_REPORT_SIZE", 601), ("MESSAGE_PACKET_SIZE", 2713)):
             self.assertRegex(m, r"#define %s\s+%d\b" % (macro, size))
 
     def test_contracts_header(self):

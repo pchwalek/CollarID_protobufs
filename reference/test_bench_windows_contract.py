@@ -56,7 +56,8 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"#define BENCH_WINDOWS_SIZE\s+18\b")
         # old: 1053 (2026-12-12: BeaconKeySet.hubble_key and DownlinkPacket.hubble_elements took it to 1112)
         # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   (before ConfigSystem.hubble, 2026-12-15)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1203\b")
 
 
 @unittest.skipIf(PB2 is None, "protobuf runtime unavailable")

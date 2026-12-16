@@ -158,7 +158,8 @@ class GeneratedC(unittest.TestCase):
         self.assertIn("#define _COMMAND_TYPE_MAX COMMAND_TYPE_CMD_HUBBLE_ELEMENTS", h)   # 2026-12-13 (35)
         # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1053\b")   # an enum value more: no bound moves
         # old: self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1112\b")   # 2026-12-13: with DownlinkPacket.hubble_elements (21) and BeaconKeySet.hubble_key   (before ConfigSystem.hubble, 2026-12-15)
-        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")   # 2026-12-13: with DownlinkPacket.hubble_elements (21) and BeaconKeySet.hubble_key
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1146\b")
+        self.assertRegex(h, r"#define DOWNLINK_PACKET_SIZE\s+1203\b")   # 2026-12-13: with DownlinkPacket.hubble_elements (21) and BeaconKeySet.hubble_key
 
     def test_ble_header(self):
         h = read("ble.pb.h")
@@ -182,7 +183,8 @@ class GeneratedC(unittest.TestCase):
         self.assertRegex(h, r"#define FIX_INVENTORY_SIZE\s+18\b")
         self.assertRegex(h, r"#define DEPLOYMENT_SIZE\s+1908\b")                  # was 1888
         # old: 2608 (before ConfigSystem.hubble, 2026-12-15: 34 B through ConfigReport's fragment)
-        self.assertRegex(h, r"#define MESSAGE_PACKET_SIZE\s+2642\b")              # was 2588
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define MESSAGE_PACKET_SIZE\s+2642\b")
+        self.assertRegex(h, r"#define MESSAGE_PACKET_SIZE\s+2713\b")              # was 2588
         self.assertIn("PB_BIND(FIX_INVENTORY, fix_inventory_t, AUTO)", read("message.pb.c"))
 
     def test_swift(self):

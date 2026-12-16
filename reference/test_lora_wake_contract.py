@@ -178,7 +178,8 @@ class ProtoContract(unittest.TestCase):
         h = message_fields("common.proto", "PacketHeader")
         self.assertEqual(h.get("wake_slow_hours"), HEADER_FIELD)
         self.assertEqual(field_labels("common.proto", "PacketHeader")["wake_slow_hours"], "optional")
-        self.assertEqual(sorted(n for _, n in h.values()), list(range(1, 18)))
+        # old (before schedules for a place, 2026-12-15): self.assertEqual(sorted(n for _, n in h.values()), list(range(1, 18)))
+        self.assertEqual(sorted(n for _, n in h.values()), list(range(1, 20)))
 
     def test_wake_key_slot(self):
         self.assertEqual(enum_values("downlink.proto", "BeaconKeySlot").get("BEACON_KEY_SLOT_WAKE"), SLOT_WAKE)
@@ -318,7 +319,8 @@ class GeneratedC(unittest.TestCase):
         self.assertIn("uint32_t wake_slow_hours;", body)
         self.assertRegex(c_fieldlist("common.pb.h", "PACKET_HEADER_FIELDLIST"),
                          r"OPTIONAL, UINT32,\s+wake_slow_hours,\s+17\)")
-        self.assertRegex(h, r"#define PACKET_HEADER_SIZE\s+100\b")
+        # old (before schedules for a place, 2026-12-15): self.assertRegex(h, r"#define PACKET_HEADER_SIZE\s+100\b")
+        self.assertRegex(h, r"#define PACKET_HEADER_SIZE\s+114\b")
 
     def test_every_header_is_one_generator_run(self):
         for name in ("ble.pb.h", "common.pb.h", "downlink.pb.h", "message.pb.h"):

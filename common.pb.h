@@ -145,6 +145,19 @@ typedef struct packet_header {
  them up per collar. Absent on firmware that predates listening. */
     bool has_wake_slow_hours;
     uint32_t wake_slow_hours;
+    /* Schedules for a place (2026-12-15, downlink.proto ConfigPlace).
+ place_state: what the collar is following now. 0 = the base schedule;
+ place_id x 8 + slot (0..3) = that slot of the place; place_id x 8 + 7 =
+ inside the place, no slot of it covers this hour, the base runs. Absent =
+ the collar holds no places. 3 B. */
+    bool has_place_state;
+    uint32_t place_state;
+    /* features: what this collar can do that its build number cannot tell,
+ because the main software is the same whatever the radio. Bit 0 = follows
+ schedules for a place. Sent on the first reports after a start and once a
+ day; absent = not said on this report, never "no". 3 B. */
+    bool has_features;
+    uint32_t features;
 } packet_header_t;
 
 /* ---- GPS ----
@@ -204,11 +217,11 @@ extern "C" {
 
 
 /* Initializer values for message structs */
-#define PACKET_HEADER_INIT_DEFAULT               {0, 0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
+#define PACKET_HEADER_INIT_DEFAULT               {0, 0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define GPS_DATA_INIT_DEFAULT                    {0, 0, 0, 0, 0}
 #define BATTERY_STATE_INIT_DEFAULT               {0, 0, false, 0}
 #define SD_CARD_STATE_INIT_DEFAULT               {0, 0, 0, false, _SD_CARD_FAMILY_MIN, false, "", false, 0}
-#define PACKET_HEADER_INIT_ZERO                  {0, 0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
+#define PACKET_HEADER_INIT_ZERO                  {0, 0, 0, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
 #define GPS_DATA_INIT_ZERO                       {0, 0, 0, 0, 0}
 #define BATTERY_STATE_INIT_ZERO                  {0, 0, false, 0}
 #define SD_CARD_STATE_INIT_ZERO                  {0, 0, 0, false, _SD_CARD_FAMILY_MIN, false, "", false, 0}
@@ -231,6 +244,8 @@ extern "C" {
 #define PACKET_HEADER_BOARD_TAG                  15
 #define PACKET_HEADER_RADIO_CRC_TAG              16
 #define PACKET_HEADER_WAKE_SLOW_HOURS_TAG        17
+#define PACKET_HEADER_PLACE_STATE_TAG            18
+#define PACKET_HEADER_FEATURES_TAG               19
 #define GPS_DATA_LATITUDE_TAG                    1
 #define GPS_DATA_LONGITUDE_TAG                   2
 #define GPS_DATA_ALTITUDE_TAG                    3
@@ -264,7 +279,9 @@ X(a, STATIC,   OPTIONAL, UINT32,   link_gateways,    13) \
 X(a, STATIC,   OPTIONAL, UINT32,   link_misses,      14) \
 X(a, STATIC,   OPTIONAL, UINT32,   board,            15) \
 X(a, STATIC,   OPTIONAL, UINT32,   radio_crc,        16) \
-X(a, STATIC,   OPTIONAL, UINT32,   wake_slow_hours,  17)
+X(a, STATIC,   OPTIONAL, UINT32,   wake_slow_hours,  17) \
+X(a, STATIC,   OPTIONAL, UINT32,   place_state,      18) \
+X(a, STATIC,   OPTIONAL, UINT32,   features,         19)
 #define PACKET_HEADER_CALLBACK NULL
 #define PACKET_HEADER_DEFAULT NULL
 
@@ -308,7 +325,7 @@ extern const pb_msgdesc_t sd_card_state_t_msg;
 /* Maximum encoded size of messages (where known) */
 #define BATTERY_STATE_SIZE                       12
 #define GPS_DATA_SIZE                            25
-#define PACKET_HEADER_SIZE                       100
+#define PACKET_HEADER_SIZE                       114
 #define SD_CARD_STATE_SIZE                       35
 
 #ifdef __cplusplus

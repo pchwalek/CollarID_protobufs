@@ -31,3 +31,7 @@ BleWindow.key          max_size:16 fixed_length:true
 # all zeros, which the collar refuses (ACK 12, detail 9).
 BleWindow.image_sha256 max_size:32 fixed_length:true
 BleWindow.image_sig    max_size:64 fixed_length:true
+
+# Schedules for a place (2026-12-15): one byte of area and piece number, then
+# at most 15 bytes of the packed area.
+ConfigFragment.place_area  max_size:16
